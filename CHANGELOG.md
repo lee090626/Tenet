@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 6.1.2 - 2026-12-12
+
+A patch release: `axiom` now refuses very large inputs with a message instead of crashing or running for minutes. Rules within the new size limits build and verify the same way as in 6.1.1.
 
 ### Fixed
 
@@ -12,6 +14,8 @@
 
 ### Changed
 
+- Internal: rules that were written out in several places in the verifier, the CLI and the tests now live in one place. This also lines up a few internal paths that disagreed: the overflow check of signed division with 64-bit words and bitwise operators in the generated page runtime, both reachable only from the old internal syntax.
+- Building from source: on Linux and macOS, Z3 is downloaded once per machine, checked against a pinned SHA-256, and shared by every checkout (`docs/setup.md`). A clean build takes about 12 seconds instead of 50, and macOS build folders no longer grow with every rebuild. Release binaries are unchanged.
 - Internal: error handling follows one pattern, written in `docs/error-handling.md` and checked by a test: errors are messages returned with `Err`, only the CLI's `main` prints them, and a panic names the assumption it guards.
 
 ## 6.1.1 - 2026-12-07
