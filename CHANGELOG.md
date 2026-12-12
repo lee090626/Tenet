@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 6.1.2 - 2026-12-12
+
+A patch release: `axiom` now refuses very large inputs with a message instead of crashing or running for minutes. Rules within the new size limits build and verify the same way as in 6.1.1.
 
 ### Fixed
 
@@ -8,6 +10,13 @@
 - In the old internal syntax (`AXIOM_LEGACY_SYNTAX=1`), a page whose components use one another several times no longer grows exponentially: a page may have at most 10000 parts once its components are written out, and at most 64 components may use one another in a chain.
 - Checking a project with many rules no longer copies every earlier rule's range for each rule, which took time that grew with the square of the number of rules. Record calls are type-checked once per line instead of once per nesting level.
 - In a file with `type` lines, a call left open (`q(p` with no `)`) no longer crashes `axiom`; it fails with "a `(` is not closed". Parentheses inside a text answer, such as `"a)"` or `"c\")"`, are no longer counted as open or closed. Looking up types and their values no longer scans every type, so a file with thousands of types checks in time that grows with its length.
+- In a file with `type` lines, a rule that answers a record and whose name line has no `(`, such as `quote p) -> Bill`, no longer crashes `axiom`; it fails with "expected a name like `price(a, b)`", as other rules do.
+
+### Changed
+
+- Internal: rules that were written out in several places in the verifier, the CLI and the tests now live in one place. This also lines up a few internal paths that disagreed: the overflow check of signed division with 64-bit words and bitwise operators in the generated page runtime, both reachable only from the old internal syntax.
+- Building from source: on Linux and macOS, Z3 is downloaded once per machine, checked against a pinned SHA-256, and shared by every checkout (`docs/setup.md`). A clean build takes about 12 seconds instead of 50, and macOS build folders no longer grow with every rebuild. Release binaries are unchanged.
+- Internal: error handling follows one pattern, written in `docs/error-handling.md` and checked by a test: errors are messages returned with `Err`, only the CLI's `main` prints them, and a panic names the assumption it guards.
 
 ## 6.1.1 - 2026-12-07
 

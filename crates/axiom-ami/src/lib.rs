@@ -2,7 +2,6 @@
 //!
 //! Minimal expression tree targeting modulo 2^32 bit-vector semantics, or
 //! 2^64 for contracts with `wide` (64-bit) words.
-use std::borrow::Cow;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Expr {
@@ -73,22 +72,57 @@ pub enum Trap {
     GuardFailed,
 }
 
-impl Trap {
+/// The message of a failed runtime guard, in AMI and in every emitted language.
+pub const GUARD_FAILED: &str = "verified runtime guard failed";
+
+impl std::fmt::Display for Trap {
     /// The message [`Expr::try_eval`] reports for this trap.
-    pub fn message(self) -> Cow<'static, str> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Trap::MissingArgument(idx) => Cow::Owned(format!("missing argument {idx}")),
-            Trap::DivisionByZero => Cow::Borrowed("division by zero"),
-            Trap::DivisionByZeroOrOverflow => Cow::Borrowed("division by zero or overflow"),
+            Trap::MissingArgument(idx) => write!(f, "missing argument {idx}"),
+            Trap::DivisionByZero => f.write_str("division by zero"),
+            Trap::DivisionByZeroOrOverflow => f.write_str("division by zero or overflow"),
             Trap::ArrayIndexOutOfBounds(index) => {
-                Cow::Owned(format!("fixed array index {index} is out of bounds"))
+                write!(f, "fixed array index {index} is out of bounds")
             }
-            Trap::GuardFailed => Cow::Borrowed("verified runtime guard failed"),
+            Trap::GuardFailed => f.write_str(GUARD_FAILED),
+        }
+    }
+}
+
+/// 64-bit FNV-1a: a fixed hash, stable across Rust releases and runs (unlike
+/// `DefaultHasher`), for fingerprints written to disk and candidate buckets.
+pub struct Fnv1a(u64);
+
+impl Default for Fnv1a {
+    fn default() -> Self {
+        Fnv1a(0xcbf2_9ce4_8422_2325)
+    }
+}
+
+impl std::hash::Hasher for Fnv1a {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
         }
     }
 }
 
 impl Expr {
+    /// `lhs && rhs`, folding a constant 0 or 1 operand away.
+    pub fn conjoin(lhs: Expr, rhs: Expr) -> Expr {
+        match (lhs, rhs) {
+            (Expr::Const(0), _) | (_, Expr::Const(0)) => Expr::Const(0),
+            (Expr::Const(1), rhs) => rhs,
+            (lhs, Expr::Const(1)) => lhs,
+            (lhs, rhs) => Expr::And(Box::new(lhs), Box::new(rhs)),
+        }
+    }
+
     /// The two operands of a binary node (`Add` through `Or`); `None` for the rest.
     pub fn operands(&self) -> Option<(&Expr, &Expr)> {
         match self {
@@ -152,8 +186,8 @@ impl Expr {
 
     /// 32-bit evaluation; see [`Expr::try_eval_bits`]. The error text is built
     /// only on failure. Use [`Expr::eval_checked`] where failures are discarded.
-    pub fn try_eval(&self, args: &[u32]) -> Result<u32, Cow<'static, str>> {
-        self.eval_checked(args).map_err(Trap::message)
+    pub fn try_eval(&self, args: &[u32]) -> Result<u32, String> {
+        self.eval_checked(args).map_err(|trap| trap.to_string())
     }
 
     /// [`Expr::try_eval`] with the trap as a [`Trap`] value. It allocates on no
@@ -168,7 +202,7 @@ impl Expr {
     /// two's complement of that width.
     pub fn try_eval_bits(&self, args: &[u64], bits: u32) -> Result<u64, String> {
         self.eval_in(&|idx| args.get(idx).copied(), bits)
-            .map_err(|trap| trap.message().into_owned())
+            .map_err(|trap| trap.to_string())
     }
 
     fn eval_in(&self, arg: &dyn Fn(usize) -> Option<u64>, bits: u32) -> Result<u64, Trap> {
