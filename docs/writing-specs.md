@@ -51,6 +51,7 @@ base_amount(price, quantity)
 
   ```
   leftover(total, used)
+    need total <= 1000000
     need used <= total
     left = total - used
     left > 10 -> left * 2
@@ -316,6 +317,7 @@ An input takes a type with `name: Type`. A record's fields are read with a
 dot (`order.price`), and a record is passed to another rule of the same file
 whole (`subtotal(order)`). `match` gives an answer per value of a choice:
 
+<!-- continues -->
 ```
 shipping(size: Size, weight)
   need weight <= 100000
@@ -324,6 +326,11 @@ shipping(size: Size, weight)
     medium -> 5000
     large -> 5000 + weight / 1000 * 100
   promise answer >= 3000
+
+subtotal(order: Order)
+  need order.price <= 10000000
+  need order.quantity <= 100
+  always -> order.price * order.quantity
 
 total(order: Order, weight)
   need order.price <= 10000000
@@ -444,6 +451,7 @@ it proves anything:
 
 ## Pages
 
+<!-- fragment -->
 ```
 from logic: fit_price
 
@@ -490,6 +498,7 @@ page Shop
 A `when` block may set several values; each line sees the values set above it,
 and if one rule fails, none of them change:
 
+<!-- fragment -->
 ```
 when "Calc" is clicked
   total = cart(prices)
@@ -642,6 +651,7 @@ multiplying by an input can make that too slow. Two things help:
 - A `hint` line names a fact Lean proves once and then uses in place of the
   division:
 
+<!-- fragment -->
 ```
 fee_first(a, b, rate) with big numbers
   ...
