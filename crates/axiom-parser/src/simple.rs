@@ -2809,7 +2809,8 @@ fn range_of(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), 
             }
         }
         SpecExpr::Binary(op, left, right) => {
-            let (l_low, l_high) = range(left, facts, name)?;
+            let (l_low, l_high) =
+                range(left, facts, name).map_err(|error| rounding_note(expr, error))?;
             let (r_low, r_high) = range(right, facts, name)?;
             let sides = [
                 (left.as_ref(), l_low, l_high),
@@ -2874,6 +2875,47 @@ fn range_of(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), 
         }
         _ => (min, max),
     })
+}
+
+/// For a range error inside the addition that `round(a / b)` or `up(a / b)`
+/// became, says so: the rule has no such `+`, so the text alone would puzzle.
+fn rounding_note(expr: &SpecExpr, error: String) -> String {
+    let SpecExpr::Binary(BinaryOp::Div, top, bottom) = expr else {
+        return error;
+    };
+    let (call, add) = match top.as_ref() {
+        SpecExpr::Binary(BinaryOp::AddWrap, a, half)
+            if matches!(half.as_ref(), SpecExpr::Binary(BinaryOp::Div, b, two)
+                if b == bottom && **two == SpecExpr::Number(2)) =>
+        {
+            ("round", (a, top.as_ref()))
+        }
+        SpecExpr::Binary(BinaryOp::SubWrap | BinaryOp::SubChecked, sum, one)
+            if **one == SpecExpr::Number(1)
+                && matches!(sum.as_ref(), SpecExpr::Binary(BinaryOp::AddWrap, _, b) if b == bottom) =>
+        {
+            let SpecExpr::Binary(_, a, _) = sum.as_ref() else {
+                return error;
+            };
+            ("up", (a, sum.as_ref()))
+        }
+        _ => return error,
+    };
+    let (a, add) = add;
+    let division = SpecExpr::Binary(BinaryOp::Div, a.clone(), bottom.clone());
+    let (Some(text), Some(division)) = (source_text(add), source_text(&division)) else {
+        return error;
+    };
+    let Some(at) = error.find(&format!("`{text}` can reach")) else {
+        return error;
+    };
+    // After the reach and the sides' ranges, before the hint.
+    let end = error[at..].find("; ").map_or(error.len(), |i| at + i);
+    format!(
+        "{}, from the rounding in `{call}({division})`{}",
+        &error[..end],
+        &error[end..]
+    )
 }
 
 /// The range error for `expr`, which can reach `reach`: names the expression,
@@ -3522,6 +3564,17 @@ mod tests {
 
     #[test]
     fn range_error_names_the_expression_and_its_reach() {
+        // `round` and `up` add before they divide; the error says where that `+` is from.
+        for (call, add) in [("round", 50), ("up", 100)] {
+            let error = crate::parse_module(&format!(
+                "f(x)\n  need x <= 1431655765\n  always -> {call}(x * 3 / 100)\n"
+            ))
+            .unwrap_err();
+            assert!(
+                error.contains(&format!("`x * 3 + {add}` can reach 4294967{} (`x * 3` is 0 to 4294967295), from the rounding in `{call}(x * 3 / 100)`; lower", 295 + add)),
+                "{error}"
+            );
+        }
         let error = crate::parse_module(
             "c(subtotal, value)\n  need subtotal <= 10000000\n  need value <= 10000000\n  always -> subtotal - min(subtotal * value / 100, 20000)\n",
         )
