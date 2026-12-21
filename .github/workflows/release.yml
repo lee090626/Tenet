@@ -98,7 +98,6 @@ jobs:
           rustup toolchain install "$RELEASE_RUST" --profile minimal --target ${{ matrix.target }}
           rustup default "$RELEASE_RUST"
       - name: Cache Rust build
-        if: false
         uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
