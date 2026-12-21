@@ -11,7 +11,7 @@ library for JS/TS, Rust, Python or Go, or as WebAssembly.
 You write *what* must hold. `axiom` checks the rule, searches for an
 implementation, proves it with the Z3 SMT solver, and generates the code.
 
-**Status: stable (6.1.3).** The tool works end to end and is released for
+**Status: stable (6.2.0).** The tool works end to end and is released for
 Linux, Windows and macOS. New language features are on hold while I test where
 proven rules pay off; see [the experiment](#an-experiment-do-coding-agents-need-this)
 and [What I learned](#what-i-learned).

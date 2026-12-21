@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.2.0 - 2026-12-21
+
+The extension has an icon, and its page was rewritten for users: what it does, how to start, its settings and links (#268). The language tools now accept more rules that cannot overflow (`or` in `need` lines, `is not`, `min` limits) and explain range errors from `round` and `up`; see the main changelog for details.
+
 ## 6.1.3 - 2026-12-21
 
 A patch release. The VS Code extension has no functional changes. Range errors from the language tools now name the expression, the value it can reach and what to change; see the main changelog for details.
