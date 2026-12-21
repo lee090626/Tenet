@@ -2713,12 +2713,14 @@ fn range(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), Str
                 BinaryOp::AddWrap => fits(l_low + r_low, l_high + r_high, "+")?,
                 BinaryOp::SubWrap => fits(l_low - r_high, l_high - r_low, "-")?,
                 BinaryOp::MulWrap => {
-                    // Bounds stay within ±2^64, so products fit in i128.
+                    // Bounds stay within ±2^64, but two such numbers can
+                    // multiply past i128; saturating keeps the order of the
+                    // corners, and any saturated one is out of range.
                     let corners = [
-                        l_low * r_low,
-                        l_low * r_high,
-                        l_high * r_low,
-                        l_high * r_high,
+                        l_low.saturating_mul(r_low),
+                        l_low.saturating_mul(r_high),
+                        l_high.saturating_mul(r_low),
+                        l_high.saturating_mul(r_high),
                     ];
                     let low = corners.iter().min().copied().unwrap_or_default();
                     let high = corners.iter().max().copied().unwrap_or_default();
@@ -2772,8 +2774,18 @@ fn out_of_range(
     sides: &[(&SpecExpr, i128, i128); 2],
 ) -> String {
     let (min, max) = facts.limits;
-    let value = if reach.1 > max { reach.1 } else { reach.0 };
-    let detail = match source_text(expr) {
+    let value = match if reach.1 > max { reach.1 } else { reach.0 } {
+        // A product that saturated in `range`.
+        i128::MAX => format!("more than {}", i128::MAX),
+        i128::MIN => format!("less than {}", i128::MIN),
+        value => value.to_string(),
+    };
+    // An expression of numbers alone would print as the value it reaches.
+    let text = constant(expr)
+        .is_none()
+        .then(|| source_text(expr))
+        .flatten();
+    let detail = match text {
         Some(text) => {
             let mut ranges: Vec<String> = Vec::new();
             for (side, low, high) in sides {
@@ -3361,6 +3373,15 @@ mod tests {
         .unwrap_err();
         assert!(
             error.contains("`min(days, 30) * fee * 3000` can reach 9000000000 (`min(days, 30) * fee` is 0 to 3000000); lower the `need` limits on `fee`, or add `with big numbers`"),
+            "{error}"
+        );
+        // Two 64-bit numbers multiply past i128; this is refused, not a panic.
+        let error = crate::parse_module(
+            "f(a)\n  always -> a + 18446744073709551615 * 18446744073709551615\n",
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("`18446744073709551615 * 18446744073709551615` can reach more than"),
             "{error}"
         );
         // A divided input still needs a limit, though its side stays below the limit.
