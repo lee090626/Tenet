@@ -1,20 +1,22 @@
-# Synthetix
+# Tenet
 
 English · [한국어](README.ko.md)
 
 > **No implementation code. Just verified contracts.**
 
-Synthetix turns small calculation rules (prices, fees, splits, limits) into code
+Tenet turns small calculation rules (prices, fees, splits, limits) into code
 that is **proven correct for every allowed input**, then emits it as an ordinary
 library for JS/TS, Rust, Python or Go, or as WebAssembly.
 
-You write *what* must hold. `axiom` checks the rule, searches for an
+You write *what* must hold. `tenet` checks the rule, searches for an
 implementation, proves it with the Z3 SMT solver, and generates the code.
 
 **Status: stable (6.2.0).** The tool works end to end and is released for
 Linux, Windows and macOS. New language features are on hold while I test where
 proven rules pay off; see [the experiment](#an-experiment-do-coding-agents-need-this)
 and [What I learned](#what-i-learned).
+
+> **Renamed in 7.0:** Synthetix and the `axiom` command are now **Tenet**: the `tenet` command, `tenet.toml`, `tenet.*` VS Code settings and the npm package `tenet-lang`. During 7.x the old names still work: the `axiom` command (installed by npm), `synthetix.toml`, `synthetix.*` settings and the `synthetix-cli` npm package.
 
 ---
 
@@ -34,7 +36,7 @@ per_person(total, people)
 Build it:
 
 ```bash
-cd my-app && axiom init rules --emit js && cd rules && axiom build
+cd my-app && tenet init rules --emit js && cd rules && tenet build
 ```
 
 ```
@@ -50,7 +52,7 @@ per_person(10001, 3); // 3400
 per_person(10001, 0); // throws RangeError: per_person: input violates a requires clause
 ```
 
-Before writing the code, `axiom` proved that the answer is the rule's answer for
+Before writing the code, `tenet` proved that the answer is the rule's answer for
 every `total` and `people` the `need` lines allow, and that no step overflows.
 
 ---
@@ -104,7 +106,7 @@ types, text answers and multi-file modules. See [writing specs](docs/writing-spe
 | Page effects (host calls) | **Unverified** | Marked `UNVERIFIED` in every build report |
 
 The proof says the code does what **the rule** says. Whether the rule says what
-you meant is for you to read; `axiom analyze` reports rules whose answer is not
+you meant is for you to read; `tenet analyze` reports rules whose answer is not
 unique.
 
 ---
@@ -112,7 +114,7 @@ unique.
 ## An experiment: do coding agents need this?
 
 I tested the idea that matters most for this project: will an AI coding agent
-write money calculations more correctly through Synthetix than by writing JS
+write money calculations more correctly through Tenet than by writing JS
 directly? ([benchmarks/agent-eval](benchmarks/agent-eval))
 
 - 12 tasks: shipping, card fees, progressive tax, bill splitting, late fees,
@@ -122,7 +124,7 @@ directly? ([benchmarks/agent-eval](benchmarks/agent-eval))
   independent oracle.
 
 **Result: every condition was 100% correct.** With a clear spec, current models
-did not make the errors Synthetix prevents (both JS agents noticed the 2⁵³ trap
+did not make the errors Tenet prevents (both JS agents noticed the 2⁵³ trap
 and used `BigInt`). The `.ax` route took 1.4–3× the time. Agents learned the
 language from the docs alone and had every rule verified within two minutes.
 
@@ -133,17 +135,17 @@ change, and the cost of human review. If formal rules pay off, it is there.
 
 ## Quick start
 
-Install a release binary (`npm install -g synthetix-cli`, GitHub Releases, or
+Install a release binary (`npm install -g tenet-lang`, GitHub Releases, or
 the VS Code extension, see [setup](docs/setup.md)), or build from source:
 
 ```bash
 cargo build -p axiom-cli --release
 
 # Prove and run one rule
-./target/release/axiom run examples/rules/fit_price.ax -- 10 20 80   # result: 20
+./target/release/tenet run examples/rules/fit_price.ax -- 10 20 80   # result: 20
 
 # Add proven rules to an existing app (detects JS/TS, Rust, Python or Go)
-cd path/to/your-app && axiom init rules && cd rules && axiom build
+cd path/to/your-app && tenet init rules && cd rules && tenet build
 ```
 
 More examples: [examples/](examples) (rules, any-length lists, recursion,
@@ -162,7 +164,7 @@ crates/
   axiom-wasm/        direct WASM binary emission and wasmi runtime
   axiom-project/     multi-file projects, imports, linking
   axiom-application/ application values and the boundary into verified WASM
-  axiom-cli/         `axiom` command, JS/Rust/Python/Go emitters, Lean export
+  axiom-cli/         `tenet` command, JS/Rust/Python/Go emitters, Lean export
 proofs/lean/         Lean 4 lemmas for lists, loops, settlement
 editors/vscode/      .ax syntax and commands
 benchmarks/          agent experiment
@@ -175,7 +177,7 @@ Crate dependency direction is enforced by [a test](crates/axiom-cli/tests/crate_
 
 ## How this was built
 
-I built Synthetix with AI coding agents (Claude Code) doing implementation work
+I built Tenet with AI coding agents (Claude Code) doing implementation work
 alongside me. I set the direction, wrote the design and the acceptance rules,
 reviewed the changes, and decided what shipped.
 

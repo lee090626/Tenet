@@ -1,4 +1,4 @@
-//! `axiom build --emit python`: the emitted module matches the AMI evaluator
+//! `tenet build --emit python`: the emitted module matches the AMI evaluator
 //! on 32-bit list rules and `settle`, and on 64-bit (`with big numbers`)
 //! invoice rules, including `need` rejections and signed division.
 

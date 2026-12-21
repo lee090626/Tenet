@@ -22,7 +22,7 @@ const cliEntries = fs
   .flatMap((platform) =>
     fs
       .readdirSync(path.join(cliRoot, platform.name), { withFileTypes: true })
-      .filter((entry) => entry.isFile() && /^axiom(?:\.exe)?$/.test(entry.name))
+      .filter((entry) => entry.isFile() && /^tenet(?:\.exe)?$/.test(entry.name))
       .map((entry) => ({
         relativePath: `bin/${platform.name}/${entry.name}`,
         sourcePath: path.join(cliRoot, platform.name, entry.name),
@@ -31,7 +31,7 @@ const cliEntries = fs
   .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 
 if (cliEntries.length === 0) {
-  throw new Error("no bundled CLI found under bin/<platform>/axiom[.exe]");
+  throw new Error("no bundled CLI found under bin/<platform>/tenet[.exe]");
 }
 
 const cliHashes = cliEntries.map(({ relativePath, sourcePath }) => {

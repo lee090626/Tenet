@@ -86,10 +86,10 @@ fn group_settle_example_settles_a_gathering() {
     let dir = std::env::temp_dir().join(format!("axiom-group-settle-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    for file in ["synthetix.toml", "main.ax", "rules.ax"] {
+    for file in ["tenet.toml", "main.ax", "rules.ax"] {
         fs::copy(example.join(file), dir.join(file)).unwrap();
     }
-    let build = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let build = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("build")
         .env_remove("AXIOM_LEGACY_SYNTAX")
         .current_dir(&dir)

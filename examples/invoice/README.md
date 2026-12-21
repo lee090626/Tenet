@@ -1,6 +1,6 @@
 # Invoice
 
-청구서 계산 규칙 (#150). `axiom check`로 모든 규칙이 모든 입력에 대해 증명됩니다.
+청구서 계산 규칙 (#150). `tenet check`로 모든 규칙이 모든 입력에 대해 증명됩니다.
 
 | 규칙 | 계산 |
 | --- | --- |
@@ -15,9 +15,9 @@
 
 모든 규칙이 `with big numbers`(64비트)라서 금액은 1조 원 이하(상품별 수수료 분배는
 1억 원 이하)입니다. `fee_first`는 범위 검사가 `fee`의 전체 범위로 판단해 더 좁습니다.
-64비트 규칙은 아직 페이지와 `axiom app-run`에서 쓸 수 없습니다(`axiom run`은 됩니다).
+64비트 규칙은 아직 페이지와 `tenet app-run`에서 쓸 수 없습니다(`tenet run`은 됩니다).
 
-다른 언어에서: `axiom build --emit js`(`bigint`), `--emit rust`(`u64`/`i64`), `--emit python`(`int`), `--emit go`(`uint64`/`int64`).
+다른 언어에서: `tenet build --emit js`(`bigint`), `--emit rust`(`u64`/`i64`), `--emit python`(`int`), `--emit go`(`uint64`/`int64`).
 
 ## 앱에서 쓰기
 
@@ -25,8 +25,8 @@
 TypeScript와 Rust로 계산하는 예제가 있습니다. 이 폴더에서:
 
 ```sh
-axiom build --emit js && node app/main.ts        # Node 23.6 이상
-axiom build --emit rust && rustc --edition 2024 app/main.rs -o bill && ./bill
+tenet build --emit js && node app/main.ts        # Node 23.6 이상
+tenet build --emit rust && rustc --edition 2024 app/main.rs -o bill && ./bill
 ```
 
 둘 다 같은 결과를 냅니다:
@@ -41,7 +41,7 @@ PG 수수료 625 정산액 18342
 ## 손으로 짜면 생기는 버그를 증명이 잡는 사례
 
 아래 규칙들은 흔한 손구현을 그대로 옮기고, 지켜야 할 성질을 `promise`로 적은
-것입니다. `axiom check`가 각 버그를 깨는 입력을 찾아 보여 줍니다.
+것입니다. `tenet check`가 각 버그를 깨는 입력을 찾아 보여 줍니다.
 
 **일할 계산: 나누기를 먼저 하면 원 미만이 매번 버려짐**
 

@@ -136,7 +136,7 @@ fn a_text_choice_from_another_folder_reaches_the_page() {
             ),
         ],
     );
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("build")
         .current_dir(&dir)
         .output()

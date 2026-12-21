@@ -1,7 +1,7 @@
 # Writing specs
 
-Synthetix files (`.ax`) hold two things: **rules** that compute numbers, and
-**pages** that use them. Synthetix proves every rule for every allowed input
+Tenet files (`.ax`) hold two things: **rules** that compute numbers, and
+**pages** that use them. Tenet proves every rule for every allowed input
 before it builds the app.
 
 ## Rules
@@ -24,7 +24,7 @@ fit_price(price, min, max)
 | Name a value | `name = value` | Gives a part of the computation a name; must come before the `->` lines |
 | Otherwise | `else -> value` | The answer when no line above matches; must be last |
 | Only answer | `always -> value` | A rule with one answer and no conditions |
-| Promise | `promise condition` | After the `->` lines: Synthetix proves `condition` holds for every allowed input; `answer` is the rule's answer |
+| Promise | `promise condition` | After the `->` lines: Tenet proves `condition` holds for every allowed input; `answer` is the rule's answer |
 | Note | `# text` | Ignored by the computation |
 
 Rules are read top to bottom; the first one that matches gives the answer.
@@ -94,9 +94,9 @@ total(price, quantity) with big numbers
 
 Only these rules use 64-bit numbers, so other rules are proven as fast as
 before. A rule with big numbers can use only other rules with big numbers.
-`axiom build --emit js` gives them `bigint` inputs and answers
+`tenet build --emit js` gives them `bigint` inputs and answers
 (`total(1000000000000n, 3n)`), `--emit rust` and `--emit go` give `u64`/`uint64` or `i64`/`int64`, and `--emit python` gives `int`. For now
-pages and `axiom app-run` cannot use them (`axiom run` can), and they cannot have decimals.
+pages and `tenet app-run` cannot use them (`tenet run` can), and they cannot have decimals.
 
 ### Lists
 
@@ -129,7 +129,7 @@ A page stores such an answer in a list: `owe = to_pay(paid, share)`.
 ### Lists of any length
 
 Write the length as a name instead of a number: `prices[n]` takes any number
-of items. A `need n <= limit` line is required; Synthetix proves the rule for
+of items. A `need n <= limit` line is required; Tenet proves the rule for
 every length from 0 to the limit:
 
 ```
@@ -181,7 +181,7 @@ the rule is proven for every sum the items allow. The facts about sums, `min`,
 `max` and shares are proven once, for any length, in Lean
 (`proofs/lean/Lists.lean`).
 
-`axiom run cart.ax -- "[1,2,3]"` runs a file with one such rule. `--emit`
+`tenet run cart.ax -- "[1,2,3]"` runs a file with one such rule. `--emit`
 gives a function taking arrays: `cart([1, 2, 3])` in JS and Python,
 `cart(&[1, 2, 3])` in Rust, `Cart([]uint32{1, 2, 3})` in Go. Example:
 `examples/any-length`.
@@ -207,7 +207,7 @@ savings(principal, rate, years)
 
 A `need years <= limit` line and at least one `promise` are required. Each
 promise must hold for the start and survive one step from any `value` that
-meets every promise; Synthetix proves those two, and then it holds after any
+meets every promise; Tenet proves those two, and then it holds after any
 number of steps (`loop_inv` in `proofs/lean/Repeat.lean`). The promises are
 also what keeps the step's numbers in range, so bound `value` from above.
 `repeat` does not work with lists yet.
@@ -228,7 +228,7 @@ triangle(n)
 
 A `need n <= limit` line and at least one `promise` are required. Each
 promise must hold for 0, and for `n` whenever it holds for the call's answer
-(for `n - 1`); Synthetix proves those two, and then it holds for every `n`
+(for `n - 1`); Tenet proves those two, and then it holds for every `n`
 (`rec_inv` in `proofs/lean/Repeat.lean`). As with `repeat`, the promises keep
 the numbers in range, so bound the answer from above. A failing input names
 `n__prev` (that is `n - 1`) and `value` (the call's answer). Example:
@@ -239,7 +239,7 @@ the numbers in range, so bound the answer from above. A failing input names
 | Calls with other inputs changed, or `n - 2` | Keep the other inputs; one less each call |
 | A `need` about `n` other than `n <= limit` (`need n >= 3`) | A condition line (`n < 3 -> ...`) |
 | Named values, lists, decimals, `can be negative`, a record answer | `->` lines on numbers |
-| Calling the rule from another rule, or from a page | `--emit` or `axiom run` |
+| Calling the rule from another rule, or from a page | `--emit` or `tenet run` |
 
 ### Decimals
 
@@ -354,7 +354,7 @@ total(order: Order, weight)
   only accepts those places. A record input is one input per field, in the
   order declared. So a rule with types is proven like any other rule, Lean
   included.
-- `axiom run` takes values by name or place: `axiom run shipping.ax -- large 12000`.
+- `tenet run` takes values by name or place: `tenet run shipping.ax -- large 12000`.
 - `--emit` gives each record field as its own input, named `order__price`, and
   the values of each choice as constants: `Size.large` in JS and Python,
   `Size::large` in Rust, `contracts.SizeLarge` in Go. In JS a choice used only
@@ -368,7 +368,7 @@ More types:
   A record cannot hold itself; that is an error naming the records.
 - **A choice answer**: when every `->` answer is a value of one choice
   (`-> small`, `-> large`), the answer is that choice. Callers may pass it
-  where the choice is taken (`fee(box_for(w))`), and `axiom run` prints the
+  where the choice is taken (`fee(box_for(w))`), and `tenet run` prints the
   value's name. Answers mixing values and numbers stay numbers.
 - **A record answer**: `quote(price, qty) -> Bill` answers a `Bill`. Give
   each field its own lines under `field:`; there `answer` is that field, so
@@ -383,7 +383,7 @@ More types:
   field, `count(lines)` is the length. `--emit` takes one list per field
   (`lines__price`, ...).
 - **Decimals**: a choice input works in a rule `with 2 decimals`; it keeps
-  its place (pass `Size.large`, or `large` to `axiom run`). Passing it to a
+  its place (pass `Size.large`, or `large` to `tenet run`). Passing it to a
   rule with other places is an error.
 - **Types from another file**: `from shop: Order, Size, fee` brings the types
   and the rules. A type the named rules take comes too. Calls to `fee` are
@@ -416,7 +416,7 @@ More types:
   `need days <= 31` keep `used` at 31 or below.
 - `/` must not divide by 0: add `need divisor >= 1`, unless the divisor is a
   number like `100`.
-- `-` must not go below 0. Synthetix proves this for every allowed input,
+- `-` must not go below 0. Tenet proves this for every allowed input,
   using `need` lines and the rule's own condition (and the failed conditions
   above it). `price - price * rate / 100` with `need rate <= 100` is fine;
   `a - b` with nothing about `a` and `b` is rejected with an input that breaks
@@ -424,7 +424,7 @@ More types:
 
 ### Size limits
 
-Synthetix refuses a rule that is too big to check quickly and safely, before
+Tenet refuses a rule that is too big to check quickly and safely, before
 it proves anything:
 
 - One expression may be at most 200 levels deep. Each `+` in
@@ -543,17 +543,17 @@ call it.
 Axiom does not run or prove an effect. The host answers through an adapter,
 and Axiom checks only that the answer has the declared type. A missing or
 refused answer leaves the page as it was, and the button's transition is
-`FAILED`. `axiom build` counts the effects apart from the rules:
+`FAILED`. `tenet build` counts the effects apart from the rules:
 
 ```text
 proof: 1 rule(s) VERIFIED, 1 effect(s) UNVERIFIED
 ```
 
-`axiom run` presses one button without a browser, with Node.js installed. It
+`tenet run` presses one button without a browser, with Node.js installed. It
 starts from the declared values and does not read or write saved ones:
 
 ```bash
-axiom run . --action Load --set item=2 --adapter effects.js
+tenet run . --action Load --set item=2 --adapter effects.js
 ```
 
 `--wait-ms N` (default 5000) bounds how long an effect may take to answer.
@@ -596,7 +596,7 @@ state: {"item":2,"price":42}
 | `nested too deeply`, `too large`, `too many parentheses`, `chain of more than 64 rules` | See [Size limits](#size-limits): give parts a name, or split the rule |
 
 On a failed build, earlier verified output is removed, so a broken rule never
-keeps serving an old result. Fix the file and save; `axiom dev` rebuilds and
+keeps serving an old result. Fix the file and save; `tenet dev` rebuilds and
 reloads. It starts even when the first build fails and shows the error in the
 browser until then.
 
@@ -606,13 +606,13 @@ A `promise` that some allowed input breaks is reported with that input:
 promise 2 does not hold for total=294896131 (answer 268087391)
 ```
 
-`axiom check --report check.json` also writes the outcome as JSON for tools and
+`tenet check --report check.json` also writes the outcome as JSON for tools and
 AI agents: `{"ok": true}`, or `{"ok": false, "error": {...}}` with `message`
 and, when known, `file`, `rule`, `line`, `promise`, `inputs`, `answer`, `hint`.
 
 ## Checking what a rule does
 
-`axiom check` prints one example per `->` line, counted from the top of the
+`tenet check` prints one example per `->` line, counted from the top of the
 rule, so you can compare it with what you meant:
 
 ```text
@@ -630,7 +630,7 @@ warning: f: `->` line 2 never applies; an earlier line or a `need` line always m
 
 ## Proving with Lean
 
-`axiom build --lean` also writes each rule's proof as a Lean theorem
+`tenet build --lean` also writes each rule's proof as a Lean theorem
 (`dist/lean/<rule>.lean`, or next to the output for one file) and checks it
 with `lean` when it is installed. Lean's kernel checks the answer, so the
 proof no longer rests on Z3. Each rule prints one result:
@@ -670,31 +670,31 @@ Lean proof fail.
 ## Workflow
 
 ```bash
-axiom new my-app
+tenet new my-app
 cd my-app
-axiom check      # rules are valid and proven
-axiom dev        # live app; edits to .ax files rebuild it
-axiom build      # static output in dist/
+tenet check      # rules are valid and proven
+tenet dev        # live app; edits to .ax files rebuild it
+tenet build      # static output in dist/
 ```
 
-Use `axiom run file.ax -- <inputs>` to try a single rule, and
-`axiom run . --action "Label"` to press one button of a project (see Effects).
+Use `tenet run file.ax -- <inputs>` to try a single rule, and
+`tenet run . --action "Label"` to press one button of a project (see Effects).
 
 ## Using rules from JavaScript, TypeScript, Rust, Python or Go
 
-To add rules to an app you already have, run `axiom init` in the app's root
+To add rules to an app you already have, run `tenet init` in the app's root
 folder. It reads which language the app uses (`package.json`, `Cargo.toml`,
 `pyproject.toml`, `setup.py`, `requirements.txt` or `go.mod`), creates a
 `rules/` folder with two starter rules, and prints the import line for that
-language, with your Go module path where there is one. `rules/synthetix.toml`
+language, with your Go module path where there is one. `rules/tenet.toml`
 keeps the language as `emit = "js"` (or `rust`, `python`, `go`), so a plain
-`axiom build` in `rules/` writes the library; `--emit` on the command line
+`tenet build` in `rules/` writes the library; `--emit` on the command line
 overrides it. If the folder names more than one language, or none, choose one
-with `axiom init --emit <language>`. `axiom init <folder>` uses another folder
+with `tenet init --emit <language>`. `tenet init <folder>` uses another folder
 name. The rules have their own folder because a build clears its `dist/` when
 a proof fails, which must not be your app's own `dist/`.
 
-`axiom build --emit js` also writes `dist/contracts.js` and `dist/contracts.d.ts`,
+`tenet build --emit js` also writes `dist/contracts.js` and `dist/contracts.d.ts`,
 one function per proven rule. A rule with a list answer takes and returns arrays:
 
 ```ts
@@ -708,18 +708,18 @@ Add `use settle for 4` to a rules file to prove `settle` for 4 people there;
 then `settle(owe)` takes the 4 balances and returns the 16 transfers, item
 `(i - 1) * 4 + j` from person `i` to person `j`.
 
-`axiom build --emit rust` writes `dist/contracts.rs` instead: put it in your
+`tenet build --emit rust` writes `dist/contracts.rs` instead: put it in your
 crate as `mod contracts;`. Each rule returns `Result<_, AxiomError>`, lists are
 arrays (`share(10000, [1, 1, 2, 0], [0; 4], 100)`), and `settle(&owe)` returns
 a `Vec<i32>`. It needs no other crate.
 
-`axiom build --emit python` writes `dist/contracts.py`: `import contracts`.
+`tenet build --emit python` writes `dist/contracts.py`: `import contracts`.
 Inputs are `int` (`bool` for yes/no inputs), lists are Python lists
 (`share(10000, [1, 1, 2, 0], [0] * 4, 100)`), and `settle(owe)` returns a list.
 A value outside the `need` lines raises `contracts.AxiomError`; a value of the
 wrong type or size raises `TypeError`. It needs only the standard library.
 
-`axiom build --emit go` writes `dist/contracts.go` (`package contracts`): put
+`tenet build --emit go` writes `dist/contracts.go` (`package contracts`): put
 it in a `contracts` folder of your module. Names are exported (`fee_first`
 becomes `FeeFirst`), each rule returns `(answer, error)` with a
 `*contracts.AxiomError` outside the `need` lines, lists are arrays

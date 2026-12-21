@@ -1,7 +1,7 @@
 {
   "name": "synthetix-vscode",
   "displayName": "Tenet",
-  "description": "Write Synthetix rules (.ax) for prices, fees and limits: checked on save, proven with Z3, generated as JS/TS, Rust, Python, Go or WebAssembly.",
+  "description": "Write Tenet rules (.ax) for prices, fees and limits: checked on save, proven with Z3, generated as JS/TS, Rust, Python, Go or WebAssembly.",
   "version": "6.2.0",
   "publisher": "synthetix-lang",
   "icon": "images/icon.png",
@@ -24,7 +24,6 @@
     "Formatters"
   ],
   "keywords": [
-    "synthetix",
     "axiom",
     "tenet",
     "formal verification",
@@ -33,7 +32,8 @@
     "verified",
     "contracts",
     "code generation",
-    "webassembly"
+    "webassembly",
+    "synthetix"
   ],
   "main": "./extension.js",
   "activationEvents": [
@@ -44,7 +44,7 @@
       {
         "id": "axiom",
         "aliases": [
-          "Axiom",
+          "Tenet",
           "axiom"
         ],
         "extensions": [
@@ -68,28 +68,28 @@
     ],
     "commands": [
       {
-        "command": "synthetix.run",
-        "title": "Synthetix: Run Contract",
-        "category": "Synthetix",
+        "command": "tenet.run",
+        "title": "Tenet: Run Contract",
+        "category": "Tenet",
         "icon": "$(play)"
       },
       {
-        "command": "synthetix.dev",
-        "title": "Synthetix: Start Web Dev Server",
-        "category": "Synthetix",
+        "command": "tenet.dev",
+        "title": "Tenet: Start Web Dev Server",
+        "category": "Tenet",
         "icon": "$(globe)"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "synthetix.run",
+          "command": "tenet.run",
           "when": "editorLangId == axiom",
           "group": "navigation",
           "icon": "$(play)"
         },
         {
-          "command": "synthetix.dev",
+          "command": "tenet.dev",
           "when": "editorLangId == axiom",
           "group": "navigation@1",
           "icon": "$(globe)"
@@ -97,24 +97,24 @@
       ],
       "editor/context": [
         {
-          "command": "synthetix.run",
+          "command": "tenet.run",
           "when": "editorLangId == axiom",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "Synthetix",
+      "title": "Tenet",
       "properties": {
-        "synthetix.axiomPath": {
+        "tenet.cliPath": {
           "type": "string",
-          "default": "axiom",
-          "description": "Path to the axiom executable. The workspace CLI is preferred; the bundled CLI is used as fallback."
+          "default": "tenet",
+          "description": "Path to the tenet executable. A workspace build (target/debug/tenet) is preferred; the bundled CLI is used as fallback. Replaces synthetix.axiomPath, which is still read when this is not set."
         },
-        "synthetix.runInput": {
+        "tenet.runInput": {
           "type": "string",
           "default": "5",
-          "description": "Default u32 input shown by the Run Contract command."
+          "description": "Default number input shown by the Run Contract command. Replaces synthetix.runInput, which is still read when this is not set."
         }
       }
     }

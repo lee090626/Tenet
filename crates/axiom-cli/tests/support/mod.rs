@@ -35,7 +35,7 @@ pub fn temp_project(tag: &str, files: &[(&str, &str)]) -> PathBuf {
 
 /// Runs `axiom <args>` in `dir`: whether it succeeded, stdout, and stderr.
 pub fn axiom_output(dir: &Path, args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(args)
         .current_dir(dir)
         .output()
@@ -54,13 +54,13 @@ pub fn axiom(dir: &Path, args: &[&str]) -> (bool, String) {
 }
 
 /// Copies `examples/<example>/rules.ax` into a project folder and runs
-/// `axiom build --emit <emit>` there; panics if the build fails.
+/// `tenet build --emit <emit>` there; panics if the build fails.
 pub fn build_example(example_name: &str, tag: &str, emit: &str) -> PathBuf {
     build_rules(&format!("{tag}-{emit}"), &example(example_name), emit)
 }
 
 /// A project folder `axiom-<tag>-<pid>` with `rules` as its entry, built with
-/// `axiom build --emit <emit>`; panics if the build fails.
+/// `tenet build --emit <emit>`; panics if the build fails.
 pub fn build_rules(tag: &str, rules: &str, emit: &str) -> PathBuf {
     let dir = temp_project(
         tag,

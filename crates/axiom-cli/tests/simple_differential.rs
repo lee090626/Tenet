@@ -150,7 +150,7 @@ fn policy_calculator_rules_match_oracles() {
 #[test]
 fn split_bill_rules_match_oracles() {
     // `leftover` uses `per_person`, so check the rules as the project links them.
-    let path = "examples/split-bill/synthetix.toml";
+    let path = "examples/split-bill/tenet.toml";
     let project = axiom_project::load(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../..")

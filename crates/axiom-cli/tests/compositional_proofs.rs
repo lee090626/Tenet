@@ -483,7 +483,7 @@ fn cli_build_fails_closed_for_unverified_callees() {
 }
 
 fn run_cli_build(project: &TempProject) -> Value {
-    let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("build")
         .current_dir(&project.0)
         .output()

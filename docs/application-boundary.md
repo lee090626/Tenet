@@ -143,7 +143,7 @@ list.
 
 Only states declared with `persist` enter the storage envelope; all other
 states start from their declared initial values. `storage_schema_version` in
-`synthetix.toml` defaults to `1` and is stored with the persisted values. The
+`tenet.toml` defaults to `1` and is stored with the persisted values. The
 runtime validates the envelope and top-level declared state types before
 restoring them. It reads the older per-state v3.1 keys once and rewrites them
 into the versioned envelope.
@@ -220,7 +220,7 @@ application error, then nothing. A blocked store re-reports itself when an error
 is cleared. A build error hides the application error underneath, which returns
 once the build is fixed.
 
-`axiom dev` serves `/__synthetix/status` as `{"version": n, "error": string |
+`tenet dev` serves `/__synthetix/status` as `{"version": n, "error": string |
 null}`: one snapshot of the build version and error. The older
 `/__synthetix/version` and `/__synthetix/error` endpoints remain.
 
@@ -238,7 +238,7 @@ project-relative source file.
 
 ## v5.8 Static Packaging
 
-`axiom build` emits a self-contained static directory, including `app.config.js`
+`tenet build` emits a self-contained static directory, including `app.config.js`
 for public deployment settings. The Node integration test compares all generated
 files across two builds and executes the bundle with a staging configuration;
 the effect adapter reads the configured API base URL through
@@ -285,7 +285,7 @@ after each answer arrives and matches its declared type. A superseded or
 cancelled effect commits nothing and reports `CANCELLED`; a refused answer
 reports `FAILED` and keeps the state. `external_boundaries` and
 `verification_scope` in `app.proof.json` mark each effect `UNVERIFIED`.
-`axiom run <project> --action` runs the same runtime under Node.js; its adapter
+`tenet run <project> --action` runs the same runtime under Node.js; its adapter
 file is host code that Axiom does not verify.
 
 ## v5.0 Scope

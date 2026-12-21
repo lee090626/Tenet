@@ -1,0 +1,34 @@
+{
+  "name": "tenet-lang",
+  "version": "0.0.0",
+  "description": "Tenet CLI: write price, fee and limit rules in .ax files, prove them with Z3 and generate JS/TS, Rust, Python, Go or WebAssembly.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lee090626/synthetix.git"
+  },
+  "homepage": "https://github.com/lee090626/synthetix#readme",
+  "keywords": [
+    "tenet",
+    "formal verification",
+    "z3",
+    "business rules",
+    "code generation"
+  ],
+  "bin": {
+    "tenet": "bin/tenet.js",
+    "axiom": "bin/tenet.js"
+  },
+  "files": [
+    "bin/tenet.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "synthetix-cli-darwin-arm64": "0.0.0",
+    "synthetix-cli-darwin-x64": "0.0.0",
+    "synthetix-cli-linux-x64": "0.0.0",
+    "@lee090626/synthetix-cli-win32-x64": "0.0.0"
+  }
+}

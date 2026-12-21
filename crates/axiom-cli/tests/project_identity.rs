@@ -179,7 +179,7 @@ fn project_identity_is_stable_across_import_graphs() {
         json!({"ids": expected_same_ids}),
         json!({"ids": observed_same_ids}),
     );
-    let web_build = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let web_build = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("build")
         .current_dir(&same_name.0)
         .output()

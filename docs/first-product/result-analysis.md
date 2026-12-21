@@ -7,9 +7,9 @@
 
 ```sh
 cargo build --locked -p axiom-cli
-./target/debug/axiom analyze tests/fixtures/first-product/underspecified.ax
-./target/debug/axiom analyze tests/fixtures/first-product/capped.ax --report /tmp/capped-analysis.json
-./target/debug/axiom analyze tests/fixtures/first-product/capped.ax --timeout-ms 0
+./target/debug/tenet analyze tests/fixtures/first-product/underspecified.ax
+./target/debug/tenet analyze tests/fixtures/first-product/capped.ax --report /tmp/capped-analysis.json
+./target/debug/tenet analyze tests/fixtures/first-product/capped.ax --timeout-ms 0
 ```
 
 `analyze`는 JSON을 stdout에 출력한다. `--report`는 같은 JSON을 지정한 파일에 저장한다. 후보를 합성하거나 WASM을 생성하지 않는다. 기존 build/run의 v4 보고서와 `AMBIGUOUS_CANDIDATES`는 유지한다. 새 분석 보고서는 독립적인 version 1이다.

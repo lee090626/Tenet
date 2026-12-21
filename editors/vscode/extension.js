@@ -4,7 +4,7 @@ const path = require("path");
 const vscode = require("vscode");
 
 let devTerminal;
-// Latest `axiom check` per document; older runs are killed and their results ignored.
+// Latest `tenet check` per document; older runs are killed and their results ignored.
 const validationRuns = new Map();
 
 function stopValidation(key) {
@@ -13,26 +13,26 @@ function stopValidation(key) {
 }
 
 function activate(context) {
-  const diagnostics = vscode.languages.createDiagnosticCollection("synthetix");
-  const output = vscode.window.createOutputChannel("Synthetix");
+  const diagnostics = vscode.languages.createDiagnosticCollection("tenet");
+  const output = vscode.window.createOutputChannel("Tenet");
   const validationTimers = new Map();
   const runButton = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
     100
   );
   runButton.text = "$(globe) Run Web";
-  runButton.tooltip = "Start Synthetix web development server";
-  runButton.command = "synthetix.dev";
+  runButton.tooltip = "Start Tenet web development server";
+  runButton.command = "tenet.dev";
   context.subscriptions.push(runButton);
   context.subscriptions.push(diagnostics);
   context.subscriptions.push(output);
   context.subscriptions.push(
-    vscode.commands.registerCommand("synthetix.run", () =>
+    vscode.commands.registerCommand("tenet.run", () =>
       runContract(diagnostics, output)
     )
   );
   context.subscriptions.push(
-    vscode.commands.registerCommand("synthetix.dev", () =>
+    vscode.commands.registerCommand("tenet.dev", () =>
       startDevServer(output)
     )
   );
@@ -130,7 +130,7 @@ function completionItems(document) {
       completion(
         operator,
         vscode.CompletionItemKind.Operator,
-        "Axiom operator"
+        "Tenet operator"
       )
     );
   }
@@ -151,7 +151,7 @@ function completionItems(document) {
     "contract",
     vscode.CompletionItemKind.Snippet
   );
-  contract.detail = "Axiom contract template";
+  contract.detail = "Tenet contract template";
   contract.insertText = new vscode.SnippetString(
     "contract ${1:name}(${2:x: u32}) -> u32 {\n\tensures result == ${3:x};\n}"
   );
@@ -356,9 +356,7 @@ function validateDocument(document, diagnostics, output) {
   const workspace = vscode.workspace.getWorkspaceFolder(document.uri);
   const workspacePath =
     workspace?.uri.fsPath ?? path.dirname(document.uri.fsPath);
-  const configuredPath = vscode.workspace
-    .getConfiguration("synthetix")
-    .get("axiomPath", "axiom");
+  const configuredPath = setting("cliPath", "axiomPath", "tenet");
   const command = resolveAxiomPath(configuredPath, workspacePath);
   const projectConfig = findProjectConfig(workspacePath);
   const cwd = projectConfig ? path.dirname(projectConfig) : workspacePath;
@@ -399,7 +397,7 @@ function validateDocument(document, diagnostics, output) {
       setDiagnostic(
         diagnostics,
         document,
-        stderr.trim() || `axiom exited with code ${code}`
+        stderr.trim() || `tenet exited with code ${code}`
       );
     }
   });
@@ -417,7 +415,7 @@ function startDevServer(output) {
   const projectConfig = findProjectConfig(workspacePath);
   if (!projectConfig) {
     vscode.window.showErrorMessage(
-      "synthetix.toml not found. Create a project config before running the web app."
+      "tenet.toml not found. Create a project config before running the web app."
     );
     return;
   }
@@ -427,14 +425,12 @@ function startDevServer(output) {
     return;
   }
 
-  const configuredPath = vscode.workspace
-    .getConfiguration("synthetix")
-    .get("axiomPath", "axiom");
+  const configuredPath = setting("cliPath", "axiomPath", "tenet");
   const command = resolveAxiomPath(configuredPath, path.dirname(projectConfig));
-  devTerminal = vscode.window.createTerminal("Synthetix Dev");
+  devTerminal = vscode.window.createTerminal("Tenet Dev");
   devTerminal.show(true);
   devTerminal.sendText(`${shellQuote(command)} dev`, true);
-  output.appendLine(`Synthetix: axiom dev (${projectConfig})`);
+  output.appendLine(`Tenet: tenet dev (${projectConfig})`);
   output.show(true);
 }
 
@@ -452,9 +448,7 @@ async function runContract(diagnostics, output) {
 
   const workspace = vscode.workspace.getWorkspaceFolder(document.uri);
   const workspacePath = workspace?.uri.fsPath ?? path.dirname(document.uri.fsPath);
-  const configuredPath = vscode.workspace
-    .getConfiguration("synthetix")
-    .get("axiomPath", "axiom");
+  const configuredPath = setting("cliPath", "axiomPath", "tenet");
   const command = resolveAxiomPath(configuredPath, workspacePath);
   const outputPath = wasmPath(document.uri.fsPath, workspacePath);
   try {
@@ -474,9 +468,7 @@ async function runContract(diagnostics, output) {
       prompt: `scalar input ${index + 1}/${parameterCount}`,
       value:
         index === 0
-          ? vscode.workspace
-              .getConfiguration("synthetix")
-              .get("runInput", "5")
+          ? setting("runInput", "runInput", "5")
           : "0",
       validateInput: validateScalarInput,
     });
@@ -490,7 +482,7 @@ async function runContract(diagnostics, output) {
     shell: false,
   });
   output.clear();
-  output.appendLine(`Synthetix: ${path.basename(document.uri.fsPath)}`);
+  output.appendLine(`Tenet: ${path.basename(document.uri.fsPath)}`);
   output.appendLine(`command: ${command} ${args.join(" ")}`);
   output.show(true);
   child.stdout.on("data", (data) => output.append(data.toString()));
@@ -508,11 +500,11 @@ async function runContract(diagnostics, output) {
       diagnostics.delete(document.uri);
       output.appendLine(`finished: ${path.basename(outputPath)}`);
       vscode.window.showInformationMessage(
-        `Synthetix ran ${path.basename(document.uri.fsPath)}.`
+        `Tenet ran ${path.basename(document.uri.fsPath)}.`
       );
     } else {
-      output.appendLine(`axiom exited with code ${code}.`);
-      setError(diagnostics, document, stderr.trim() || `axiom exited with code ${code}.`);
+      output.appendLine(`tenet exited with code ${code}.`);
+      setError(diagnostics, document, stderr.trim() || `tenet exited with code ${code}.`);
     }
   });
 }
@@ -558,8 +550,11 @@ function findProjectConfig(startPath) {
     ? path.dirname(startPath)
     : startPath;
   for (;;) {
-    const candidate = path.join(current, "synthetix.toml");
-    if (fs.existsSync(candidate)) return candidate;
+    // `synthetix.toml` is the project file's name before 7.0.
+    for (const name of ["tenet.toml", "synthetix.toml"]) {
+      const candidate = path.join(current, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
     const parent = path.dirname(current);
     if (parent === current) return undefined;
     current = parent;
@@ -573,15 +568,26 @@ function shellQuote(value) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
+// A `tenet.*` setting the user set, or else its `synthetix.*` name from
+// before 7.0, or else the default.
+function setting(key, oldKey, fallback) {
+  const values = vscode.workspace.getConfiguration("tenet").inspect(key);
+  const set = [values?.workspaceFolderValue, values?.workspaceValue, values?.globalValue].find(
+    (value) => value !== undefined
+  );
+  if (set !== undefined) return set;
+  return vscode.workspace.getConfiguration("synthetix").get(oldKey, fallback);
+}
+
 function resolveAxiomPath(configuredPath, workspacePath) {
-  if (configuredPath !== "axiom") {
+  if (configuredPath !== "tenet" && configuredPath !== "axiom") {
     return configuredPath;
   }
   let current = workspacePath;
   for (let depth = 0; depth < 5; depth += 1) {
     for (const candidate of [
-      path.join(current, "target", "debug", "axiom"),
-      path.join(current, "target", "release", "axiom"),
+      path.join(current, "target", "debug", "tenet"),
+      path.join(current, "target", "release", "tenet"),
     ]) {
       if (fs.existsSync(candidate)) {
         return candidate;
@@ -599,7 +605,7 @@ function resolveAxiomPath(configuredPath, workspacePath) {
 }
 
 function bundledAxiomPath() {
-  const executable = process.platform === "win32" ? "axiom.exe" : "axiom";
+  const executable = process.platform === "win32" ? "tenet.exe" : "tenet";
   const candidate = path.join(
     __dirname,
     "bin",

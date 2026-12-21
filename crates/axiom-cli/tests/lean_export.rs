@@ -1,4 +1,4 @@
-//! `axiom build --lean` (issue #211): the Lean theorem written for a rule
+//! `tenet build --lean` (issue #211): the Lean theorem written for a rule
 //! matches the checked-in copy that CI's `lean proofs` job checks with Lean.
 //! Run with `UPDATE_LEAN=1` to rewrite the copies.
 
@@ -10,7 +10,7 @@ fn check(source: &str, golden: &str) {
     let dir = std::env::temp_dir().join(format!("axiom-lean-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let wasm = dir.join(format!("{golden}.wasm"));
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("build")
         .arg(root.join(source))
         .arg("-o")
@@ -49,10 +49,10 @@ fn project_build_writes_one_lean_theorem_per_rule() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/web-counter");
     let dir = std::env::temp_dir().join(format!("axiom-lean-project-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    for name in ["synthetix.toml", "main.ax", "logic.ax"] {
+    for name in ["tenet.toml", "main.ax", "logic.ax"] {
         std::fs::copy(root.join(name), dir.join(name)).unwrap();
     }
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build", "--lean"])
         .current_dir(&dir)
         .env("PATH", "")
@@ -86,7 +86,7 @@ fn project_golden(example: &str, rules: &[&str]) {
             std::fs::copy(&path, dir.join(path.file_name().unwrap())).unwrap();
         }
     }
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build", "--lean"])
         .current_dir(&dir)
         .env("PATH", "")
@@ -150,7 +150,7 @@ fn a_rule_lean_cannot_take_fails_the_build() {
         "f(x)\n  need x <= 10\n  always -> x + 1\n  hint nope(x)\n",
     )
     .unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build", "f.ax", "-o", "f.wasm", "--lean"])
         .current_dir(&dir)
         .env("PATH", "")
@@ -178,7 +178,7 @@ fn a_rejected_split_proof_falls_back_to_the_whole_proof() {
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    for name in ["synthetix.toml", "main.ax", "split.ax"] {
+    for name in ["tenet.toml", "main.ax", "split.ax"] {
         std::fs::copy(root.join(name), dir.join(name)).unwrap();
     }
     let lean = bin.join("lean");
@@ -188,7 +188,7 @@ fn a_rejected_split_proof_falls_back_to_the_whole_proof() {
     )
     .unwrap();
     std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build", "--lean"])
         .current_dir(&dir)
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))

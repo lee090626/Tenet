@@ -58,7 +58,7 @@ const vscode = {
     onDidSaveTextDocument(callback) { events.save = callback; return disposable(); },
     onDidCloseTextDocument(callback) { events.close = callback; return disposable(); },
     getWorkspaceFolder: () => undefined,
-    getConfiguration: () => ({ get: (_key, fallback) => fallback }),
+    getConfiguration: () => ({ get: (_key, fallback) => fallback, inspect: () => undefined }),
   },
 };
 
@@ -81,7 +81,7 @@ Module._load = function (request, parent, isMain) {
 
 const extension = require("./extension.js");
 extension.activate({ subscriptions });
-assert.deepEqual(registeredCommands.sort(), ["synthetix.dev", "synthetix.run"]);
+assert.deepEqual(registeredCommands.sort(), ["tenet.dev", "tenet.run"]);
 assert.ok(subscriptions.length >= 8);
 assert.equal(typeof events.open, "function");
 
@@ -104,7 +104,7 @@ async function validate(stderr) {
   events.open(document);
   await wait(225);
   const child = children.at(-1);
-  assert.ok(child, "document event did not spawn axiom");
+  assert.ok(child, "document event did not spawn tenet");
   child.stderr.emit("data", Buffer.from(stderr));
   child.emit("close", 1);
   return diagnosticsByUri.get(document.uri.toString())[0];

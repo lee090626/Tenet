@@ -11,7 +11,7 @@ fn mul8_fixture() -> String {
 
 #[test]
 fn app_run_executes_mul8_through_the_application_boundary() {
-    let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["app-run", &mul8_fixture(), "--", "5"])
         .output()
         .unwrap();
@@ -29,7 +29,7 @@ fn app_run_executes_mul8_through_the_application_boundary() {
 
 #[test]
 fn app_run_rejects_invalid_input_outside_the_proof_result_model() {
-    let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["app-run", &mul8_fixture(), "4294967296"])
         .output()
         .unwrap();
@@ -42,7 +42,7 @@ fn app_run_rejects_invalid_input_outside_the_proof_result_model() {
 
 #[test]
 fn app_run_rejects_text_instead_of_coercing_it_to_a_core_integer() {
-    let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["app-run", &mul8_fixture(), "five"])
         .output()
         .unwrap();
@@ -74,7 +74,7 @@ fn build_parser_failure_report_preserves_v4_diagnostic_contract() {
     )
     .unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args([
             "build",
             source.to_str().unwrap(),
@@ -148,7 +148,7 @@ page Account {
     )
     .unwrap();
 
-    let check = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let check = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["check"])
         .current_dir(&root)
         .output()
@@ -164,7 +164,7 @@ page Account {
             .contains("proof_result: VERIFIED")
     );
 
-    let build = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let build = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build"])
         .current_dir(&root)
         .output()
@@ -345,7 +345,7 @@ fn v6_release_path_runs_verified_array_loop_modular_wasm_and_static_application(
         }
     }
 
-    let check = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let check = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("check")
         .current_dir(&first)
         .output()
@@ -357,7 +357,7 @@ fn v6_release_path_runs_verified_array_loop_modular_wasm_and_static_application(
     );
 
     for project in [&first, &second] {
-        let build = Command::new(env!("CARGO_BIN_EXE_axiom"))
+        let build = Command::new(env!("CARGO_BIN_EXE_tenet"))
             .arg("build")
             .current_dir(project)
             .output()

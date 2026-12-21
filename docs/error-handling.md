@@ -16,8 +16,8 @@ replaces, and each failure names what to write instead.
    axiom-synth). The enum implements `Display` by hand with the user-facing
    message; a caller that only reports it calls `to_string()`.
 3. **Only `main` in axiom-cli turns an error into output.** It prints
-   `error: <message>` and a pointer to `axiom --help` to stderr and exits
-   with code 1; `axiom check --report` also writes the message as JSON. The
+   `error: <message>` and a pointer to `tenet --help` to stderr and exits
+   with code 1; `tenet check --report` also writes the message as JSON. The
    dev server (`web.rs`) logs a failed rebuild or connection and keeps
    serving. No other code prints errors or calls `process::exit`.
 4. **A panic means a bug in axiom, never bad input.** Write it as

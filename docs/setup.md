@@ -1,6 +1,6 @@
 # Fresh checkout setup
 
-Synthetix needs Rust; no system Z3 installation is required. On Linux and
+Tenet needs Rust; no system Z3 installation is required. On Linux and
 macOS the first build downloads Z3's official static release with `curl` and
 `unzip` (both must be installed), checks its SHA-256, and keeps only `libz3.a` in `~/.cache/synthetix` (or
 `$XDG_CACHE_HOME/synthetix`, or the folder in `AXIOM_Z3_CACHE`). Every
@@ -15,7 +15,7 @@ rustup show
 cargo test --workspace
 cargo fmt --all -- --check
 cargo build --release -p axiom-cli
-./target/release/axiom run examples/rules/fit_price.ax -- 10 20 80
+./target/release/tenet run examples/rules/fit_price.ax -- 10 20 80
 ```
 
 Expected result:
@@ -28,9 +28,9 @@ Published CLI archives and the all-platform VSCode extension are attached to
 GitHub Releases. The release workflow runs the workspace tests on Linux,
 Windows, and macOS before creating the release assets.
 
-A `v*` tag also publishes the CLI to npm (`npm install -g synthetix-cli`, then
-`axiom`) and the extension to Open VSX. npm uses trusted
-publishing: each of `synthetix-cli` and `synthetix-cli-<platform>` (Windows: `@lee090626/synthetix-cli-win32-x64`) names this
+A `v*` tag also publishes the CLI to npm (`npm install -g tenet-lang`, then
+`tenet`; `synthetix-cli` is published alongside during 7.x) and the extension to Open VSX. npm uses trusted
+publishing: each of `tenet-lang`, `synthetix-cli` and `synthetix-cli-<platform>` (Windows: `@lee090626/synthetix-cli-win32-x64`) names this
 repository and `release.yml` as its trusted publisher on npmjs.com, so no npm
 token is stored. The release workflow does not publish to the VSCode
 Marketplace: upload the release's `.vsix` at marketplace.visualstudio.com/manage.
@@ -48,22 +48,22 @@ node ./check-vsix.js /tmp/synthetix-vscode.vsix
 code --install-extension /tmp/synthetix-vscode.vsix --force
 ```
 
-For the browser workflow, create `synthetix.toml` with an `entry` file and run
-`axiom dev`. This starts the local web development server and watches the
+For the browser workflow, create `tenet.toml` with an `entry` file and run
+`tenet dev`. This starts the local web development server and watches the
 imported `.ax` files.
 
 To add rules to an existing JavaScript/TypeScript, Rust, Python or Go app,
-run `axiom init` in the app's root folder; it creates `rules/` set up for that
+run `tenet init` in the app's root folder; it creates `rules/` set up for that
 language and prints the import line to use.
 
 Start a new project from the web counter template:
 
 ```bash
-axiom new my-counter
+tenet new my-counter
 cd my-counter
-axiom check
-axiom dev
-axiom build
+tenet check
+tenet dev
+tenet build
 ```
 
 The static build writes `dist/app.config.js`. Replace it for staging or

@@ -10,7 +10,7 @@ number of steps (`proofs/lean/Repeat.lean`).
 | `balance` | A loan with a monthly interest amount and a payment at least that: never above the loan |
 
 ```bash
-axiom check                  # prove every rule
-axiom build --emit python    # dist/contracts.py: savings(1000, 10, 2) == 1210
-axiom build --lean           # check each step's proof with Lean
+tenet check                  # prove every rule
+tenet build --emit python    # dist/contracts.py: savings(1000, 10, 2) == 1210
+tenet build --lean           # check each step's proof with Lean
 ```

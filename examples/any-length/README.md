@@ -17,8 +17,8 @@ Rules over lists with any number of items, up to a limit set by `need n <= ...`.
 | `split` | Shares of `total` by weight, the rest given 1 each from the first person, add up to exactly `total` |
 
 ```bash
-axiom check                     # prove every rule
-axiom build --emit python       # dist/contracts.py: cart([1, 2, 3]) == 6
+tenet check                     # prove every rule
+tenet build --emit python       # dist/contracts.py: cart([1, 2, 3]) == 6
 ```
 
 Each item is proven like a rule of its own; the rest of the rule is proven for

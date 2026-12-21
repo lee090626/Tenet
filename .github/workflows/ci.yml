@@ -138,7 +138,7 @@ jobs:
           SHIM
           chmod +x "$shim/lean"
           echo "$shim" >> "$GITHUB_PATH"
-      - name: Build axiom
+      - name: Build tenet
         run: cargo build --locked -p axiom-cli
       # Every example rule must be proven by Lean, not only by Z3 (issue #211).
       # The examples run side by side; each writes only its own dist/.
@@ -149,12 +149,12 @@ jobs:
           prove() {
             dir=$1
             log="$logs/$(basename "$dir").log"
-            if (cd "$dir" && "$GITHUB_WORKSPACE/target/debug/axiom" build --lean) > "$log" 2>&1; then
+            if (cd "$dir" && "$GITHUB_WORKSPACE/target/debug/tenet" build --lean) > "$log" 2>&1; then
               status=0
             else
               status=$?
             fi
-            # `axiom` treats a missing `lean` as success; here it must fail.
+            # `tenet` treats a missing `lean` as success; here it must fail.
             if grep -q "SKIPPED (lean not found)" "$log"; then status=1; fi
             echo "== $dir (exit $status)"
             cat "$log"
@@ -162,7 +162,7 @@ jobs:
           }
           export -f prove
           export logs
-          dirs=$(for config in examples/*/synthetix.toml; do dirname "$config"; done)
+          dirs=$(for config in examples/*/tenet.toml; do dirname "$config"; done)
           test -n "$dirs"
           printf '%s\n' $dirs | xargs -P "$(nproc)" -I{} bash -c 'prove "$1"' _ {}
       - name: Save accepted Lean proofs

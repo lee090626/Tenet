@@ -1,5 +1,5 @@
 //! Types (issue #226): the code emitted for JS, Python, Go and Rust and
-//! `axiom run` give the answers written here by hand, and each language's
+//! `tenet run` give the answers written here by hand, and each language's
 //! choice constants (`Size.large`) are the values' places.
 
 use std::fs;

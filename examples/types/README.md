@@ -12,7 +12,7 @@ place from 0 and a record is one input per field.
 | `wrap_fee` | 2000 for a large box, else 0 |
 
 ```bash
-axiom check                  # prove every rule
-axiom build --lean           # check each proof with Lean
-axiom build --emit python    # dist/contracts.py: total(1000, 3, Size.large, 70000) == 15000
+tenet check                  # prove every rule
+tenet build --lean           # check each proof with Lean
+tenet build --emit python    # dist/contracts.py: total(1000, 3, Size.large, 70000) == 15000
 ```

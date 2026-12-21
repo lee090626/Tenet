@@ -71,7 +71,7 @@ fn project(tag: &str) -> PathBuf {
 
 /// Builds and returns (success, stderr).
 fn build(dir: &Path) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build", "--emit", "js"])
         .current_dir(dir)
         .output()

@@ -496,7 +496,7 @@ fn rule_line(
         let condition = each_item(condition, &block.lists, line_no)?;
         out[index] = format!("    requires {};", expr(&condition)?);
     } else if let Some(hint) = trimmed.strip_prefix("hint ") {
-        // A fact for the Lean proof (`axiom build --lean`, issue #215).
+        // A fact for the Lean proof (`tenet build --lean`, issue #215).
         block.hints.push(expr(hint)?);
     } else if let Some(condition) = trimmed.strip_prefix("promise ") {
         if block.rules.is_empty() {

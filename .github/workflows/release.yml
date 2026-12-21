@@ -116,9 +116,9 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            cli="$(pwd -P)/target/${{ matrix.target }}/release/axiom.exe"
+            cli="$(pwd -P)/target/${{ matrix.target }}/release/tenet.exe"
           else
-            cli="$(pwd -P)/target/${{ matrix.target }}/release/axiom"
+            cli="$(pwd -P)/target/${{ matrix.target }}/release/tenet"
           fi
           evidence="$RUNNER_TEMP/native-cli-evidence"
 
@@ -211,17 +211,17 @@ jobs:
         shell: bash
         run: |
           mkdir -p release
-          cp target/${{ matrix.target }}/release/axiom release/axiom-${{ matrix.platform }}
-          tar -C release -czf release/axiom-${{ matrix.platform }}.tar.gz axiom-${{ matrix.platform }}
-          shasum -a 256 release/axiom-${{ matrix.platform }}.tar.gz > release/axiom-${{ matrix.platform }}.tar.gz.sha256
+          cp target/${{ matrix.target }}/release/tenet release/tenet-${{ matrix.platform }}
+          tar -C release -czf release/tenet-${{ matrix.platform }}.tar.gz tenet-${{ matrix.platform }}
+          shasum -a 256 release/tenet-${{ matrix.platform }}.tar.gz > release/tenet-${{ matrix.platform }}.tar.gz.sha256
       - name: Package Windows binary
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/axiom.exe" "release/axiom-${{ matrix.platform }}.exe"
-          Compress-Archive -Path "release/axiom-${{ matrix.platform }}.exe" -DestinationPath "release/axiom-${{ matrix.platform }}.zip"
-          (Get-FileHash "release/axiom-${{ matrix.platform }}.zip" -Algorithm SHA256).Hash.ToLower() + "  axiom-${{ matrix.platform }}.zip" | Set-Content "release/axiom-${{ matrix.platform }}.zip.sha256"
+          Copy-Item "target/${{ matrix.target }}/release/tenet.exe" "release/tenet-${{ matrix.platform }}.exe"
+          Compress-Archive -Path "release/tenet-${{ matrix.platform }}.exe" -DestinationPath "release/tenet-${{ matrix.platform }}.zip"
+          (Get-FileHash "release/tenet-${{ matrix.platform }}.zip" -Algorithm SHA256).Hash.ToLower() + "  tenet-${{ matrix.platform }}.zip" | Set-Content "release/tenet-${{ matrix.platform }}.zip.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.platform }}
@@ -242,11 +242,11 @@ jobs:
         shell: bash
         run: |
           mkdir -p editors/vscode/bin/darwin-arm64 editors/vscode/bin/darwin-x64 editors/vscode/bin/linux-x64 editors/vscode/bin/win32-x64
-          cp release-artifacts/axiom-darwin-arm64 editors/vscode/bin/darwin-arm64/axiom
-          cp release-artifacts/axiom-darwin-x64 editors/vscode/bin/darwin-x64/axiom
-          cp release-artifacts/axiom-linux-x64 editors/vscode/bin/linux-x64/axiom
-          cp release-artifacts/axiom-win32-x64.exe editors/vscode/bin/win32-x64/axiom.exe
-          chmod +x editors/vscode/bin/darwin-arm64/axiom editors/vscode/bin/darwin-x64/axiom editors/vscode/bin/linux-x64/axiom
+          cp release-artifacts/tenet-darwin-arm64 editors/vscode/bin/darwin-arm64/tenet
+          cp release-artifacts/tenet-darwin-x64 editors/vscode/bin/darwin-x64/tenet
+          cp release-artifacts/tenet-linux-x64 editors/vscode/bin/linux-x64/tenet
+          cp release-artifacts/tenet-win32-x64.exe editors/vscode/bin/win32-x64/tenet.exe
+          chmod +x editors/vscode/bin/darwin-arm64/tenet editors/vscode/bin/darwin-x64/tenet editors/vscode/bin/linux-x64/tenet
       - name: Package VSIX
         working-directory: editors/vscode
         shell: bash
@@ -283,13 +283,13 @@ jobs:
       # this repository's release.yml. Needs npm 11.5.1 or later.
       - name: Install npm with trusted publishing
         run: npm install -g npm@11
-      - name: Publish synthetix-cli and platform packages
+      - name: Publish tenet-lang, synthetix-cli and platform packages
         shell: bash
         run: |
           set -euo pipefail
           node scripts/npm-packages.cjs release-artifacts npm-out "${GITHUB_REF_NAME#v}"
           # Platform packages first, so the launcher's optional dependencies resolve.
-          for dir in npm-out/synthetix-cli-*/ npm-out/synthetix-cli/; do
+          for dir in npm-out/synthetix-cli-*/ npm-out/synthetix-cli/ npm-out/tenet-lang/; do
             npm publish "$dir" --access public
           done
 

@@ -1,5 +1,5 @@
 //! `repeat` rules (issue #214): the code emitted for JS, Python, Go and Rust
-//! and `axiom run` give the answers of a loop written here by hand.
+//! and `tenet run` give the answers of a loop written here by hand.
 
 mod support;
 use support::{

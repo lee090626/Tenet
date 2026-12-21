@@ -32,7 +32,7 @@ fn scratch(name: &str) -> PathBuf {
 fn example_is_proved_and_emits_named_texts() {
     let dir = scratch("example");
     let example = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/texts");
-    for file in ["rules.ax", "synthetix.toml"] {
+    for file in ["rules.ax", "tenet.toml"] {
         fs::copy(example.join(file), dir.join(file)).unwrap();
     }
     let (ok, text) = axiom(&dir, &["build", "--emit", "python"]);
@@ -113,8 +113,8 @@ fn page_text_state_is_a_select_of_the_type_values_and_runs() {
     )
     .unwrap();
     fs::copy(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/types/synthetix.toml"),
-        dir.join("synthetix.toml"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/types/tenet.toml"),
+        dir.join("tenet.toml"),
     )
     .unwrap();
     let (ok, text) = axiom(&dir, &["build"]);
@@ -191,8 +191,8 @@ fn page_text_state_given_to_two_types_is_rejected() {
     )
     .unwrap();
     fs::copy(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/types/synthetix.toml"),
-        dir.join("synthetix.toml"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/types/tenet.toml"),
+        dir.join("tenet.toml"),
     )
     .unwrap();
     let (ok, text) = axiom(&dir, &["build"]);
@@ -209,8 +209,8 @@ fn page_literal_text_is_a_type_value() {
     )
     .unwrap();
     fs::copy(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/types/synthetix.toml"),
-        dir.join("synthetix.toml"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/types/tenet.toml"),
+        dir.join("tenet.toml"),
     )
     .unwrap();
     let (ok, text) = axiom(&dir, &["build"]);

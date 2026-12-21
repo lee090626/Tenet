@@ -1,4 +1,4 @@
-//! `axiom build --emit rust`: the emitted module compiles with rustc, list
+//! `tenet build --emit rust`: the emitted module compiles with rustc, list
 //! rules take arrays, and `settle` matches the AMI evaluator on random balances.
 
 mod support;

@@ -206,7 +206,7 @@ fn product_rows(edges: &[u32], index: usize, row: &mut Vec<u32>, out: &mut BTree
 }
 
 fn rules(project: &Path, skipped: &mut Vec<String>) -> Vec<Rule> {
-    let project = axiom_project::load(project.join("synthetix.toml")).unwrap();
+    let project = axiom_project::load(project.join("tenet.toml")).unwrap();
     let mut rules = Vec::new();
     for linked in project.contracts {
         let contract = linked.contract;
@@ -252,7 +252,7 @@ fn emit(project: &Path, target: &str) -> PathBuf {
     ));
     let _ = fs::remove_dir_all(&dir);
     copy_dir(project, &dir);
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build", "--emit", target])
         .current_dir(&dir)
         .output()
@@ -385,7 +385,7 @@ fn example_rules_agree_at_need_edges_on_every_target() {
     let mut projects: Vec<PathBuf> = fs::read_dir(root().join("examples"))
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        .filter(|path| path.join("synthetix.toml").exists())
+        .filter(|path| path.join("tenet.toml").exists())
         .collect();
     projects.sort();
     let mut skipped = Vec::new();
@@ -423,11 +423,7 @@ fn literal_left_signed_operations_agree_on_every_target() {
     let dir = scratch("literal-left");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(
-        dir.join("synthetix.toml"),
-        "[project]\nentry = \"rules.ax\"\n",
-    )
-    .unwrap();
+    fs::write(dir.join("tenet.toml"), "[project]\nentry = \"rules.ax\"\n").unwrap();
     fs::write(
         dir.join("rules.ax"),
         "\
