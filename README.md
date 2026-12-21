@@ -1,163 +1,218 @@
 # Synthetix
 
-> **"No Implementation Code. Just Verified Contracts."**
-> Target: proven calculation rules that apps in JS/TS, Rust, Python and Go import as ordinary code (`axiom build --emit js|rust|python|go`).
+English · [한국어](README.ko.md)
+
+> **No implementation code. Just verified contracts.**
+
+Synthetix turns small calculation rules (prices, fees, splits, limits) into code
+that is **proven correct for every allowed input**, then emits it as an ordinary
+library for JS/TS, Rust, Python or Go, or as WebAssembly.
+
+You write *what* must hold. `axiom` checks the rule, searches for an
+implementation, proves it with the Z3 SMT solver, and generates the code.
+
+**Status: stable (6.1.2).** The tool works end to end and is released for
+Linux, Windows and macOS. New language features are on hold while I test where
+proven rules pay off; see [the experiment](#an-experiment-do-coding-agents-need-this)
+and [What I learned](#what-i-learned).
 
 ---
 
-## 1. Vision & Core Philosophy
+## 30 seconds
 
-In traditional software development and early AI coding tools, humans and LLMs produce unstable text strings (Python, JavaScript, C) that require manual debugging, syntax parsing, and testing.
+A rule:
 
-**Synthetix replaces implementation code with mathematical contracts.**
-
-Developers write only *what* must hold true (preconditions, invariants, postconditions). The v1 core contains CLI input, parsing, cost-ordered candidate synthesis, SMT verification, direct WASM emission, and embedded runtime execution. v2 added multiple `.ax` modules, generated web pages, and a local `axiom dev` loop. Since v3 the direction is use from other languages: proven rules are emitted as JS/TS, Rust, Python and Go libraries. Pages are kept working but are not extended. A minimal VSCode extension runs the same CLI for `.ax` files.
-
-> *"AI does not generate code. AI guesses search priorities; mathematics determines correctness."*
-
----
-
-## 2. Target Pipeline
-
-```text
-Axiom Contract (.ax)
-        │
-        ▼
-   axiom-parser
-        │
-        ▼
-   Contract IR
-        │
-        ▼
-   axiom-synth (bounded) ◄──────┐
-        │                       │
-        ▼ (candidate AMI)       │ (counterexample on SAT)
-   axiom-verify (Z3) ───────────┘
-        │
-        ▼ (UNSAT: Formally Verified)
-   axiom-wasm (direct binary)
-        │
-        ▼
-Web bundle: HTML + JavaScript + CSS + WASM
+```
+# What each person pays: total split evenly, rounded up to 100 won.
+per_person(total, people)
+  need total <= 10000000
+  need people >= 1 and people <= 50
+  each = up(total / people)
+  always -> up(each / 100) * 100
 ```
 
-1. **Axiom DSL (`axiom-parser`, implemented)**: Parses the initial contract syntax into a typed AST and performs initial semantic validation.
-2. **Axiom Machine IR (`axiom-ami`, implemented)**: Provides a minimal bit-vector expression tree and wrapping evaluator.
-3. **Enumerator & verification loop (`axiom-synth`, bounded)**: Enumerates base, depth-one, and bounded depth-two candidates in WASM instruction-cost order, then feeds counterexamples back into the concrete filter.
-4. **Formal Verifier (`axiom-verify`, initial)**: Uses bundled Z3 to query:
-   $$\exists x \in \text{BV32} .\; \text{Candidate}(x) \neq \text{Spec}(x)$$
-   - **SAT**: Extracts a counterexample and rejects the candidate.
-   - **UNSAT**: Formally proves the candidate holds for all $2^{32}$ inputs.
-5. **WASM Lowering (`axiom-wasm`, implemented)**: Directly emits and executes the supported AMI expression subset without a WAT/text round-trip.
-
----
-
-## 3. Initial Target: The `mul8` Milestone
-
-This is the smallest end-to-end target:
-
-```axiom
-contract mul8(x: u32) -> u32 {
-    ensures result == x *% 8;
-}
-```
-
-- **Target synthesizer result**: `x << 3` (AMI: `Shl(Arg(0), Const(3))`)
-- **Target verifier result**: $\forall x \in \text{u32}.\; (x \ll 3) = (x \times 8 \pmod{2^{32}})$
-- **Target emitter result**: Native WASM binary (`local.get 0`, `i32.const 3`, `i32.shl`)
-- **Currently verified here**: the contract parses, `x << 3` is synthesized, Z3 proves it equivalent to `x *% 8`, a WASM binary is emitted, and the embedded `wasmi` runtime executes it correctly.
-
----
-
-## 4. Repository Structure
-
-```text
-synthetix/
-├── Cargo.toml
-├── docs/
-│   ├── application-boundary.md
-│   ├── first-product/     # Product assumptions and CLI analysis guide
-│   ├── semantics.md
-│   ├── setup.md
-│   └── vscode.md
-├── crates/
-│   ├── axiom-ami/         # Implemented: AMI definition and interpreter
-│   ├── axiom-parser/      # Implemented: Axiom DSL lexer, parser, AST
-│   ├── axiom-project/     # v2: manifest, imports, and module linking
-│   ├── axiom-verify/      # Implemented: SMT query generation & verification
-│   ├── axiom-synth/       # Bounded: candidate enumeration & verification loop
-│   ├── axiom-wasm/        # Implemented: AMI to WASM binary lowering
-│   └── axiom-cli/         # Usable MVP: command-line entry point
-├── editors/
-│   └── vscode/             # Initial: .ax syntax and Run command
-└── examples/
-    ├── basics/         # 기본 계약과 산술 예제
-    ├── properties/     # 구현 없이 속성만 적는 계약
-    ├── friendly/       # 쉬운 단어 문법 예제
-    ├── errors/         # 오류 메시지 확인용 예제
-    ├── web-counter/       # v2: multi-file browser example
-    ├── v3-status/         # v3: typed state and conditional UI
-    ├── v3-todo/           # v3: state-based checklist
-    ├── v3-todo-v31/       # v3.1: input, records, lists, reducer, persistence
-    └── any-length/        # 4.0: lists of any length (prices[n]), sums proven in Lean
-```
-
----
-
-## 5. Quick Start
-
-Ensure Rust is installed via `rustup`, then from the repository root:
+Build it:
 
 ```bash
-cargo build -p axiom-cli
+cd my-app && axiom init rules --emit js && cd rules && axiom build
+```
+
+```
+verified: per_person
+proof_result: VERIFIED
+```
+
+Use it from the app like any other function:
+
+```js
+import { per_person } from "./rules/dist/contracts.js";
+per_person(10001, 3); // 3400
+per_person(10001, 0); // throws RangeError: per_person: input violates a requires clause
+```
+
+Before writing the code, `axiom` proved that the answer is the rule's answer for
+every `total` and `people` the `need` lines allow, and that no step overflows.
+
+---
+
+## How it works
+
+```text
+ .ax rule ──► axiom-parser ──► contract IR
+                                   │
+                                   ▼
+                  axiom-synth: cost-ordered candidate search  ◄─┐
+                                   │ candidate (AMI)            │ counterexample
+                                   ▼                            │
+                  axiom-verify: Z3 query  ∃x. candidate(x) ≠ spec(x)
+                                   │ UNSAT = proven for all inputs
+                                   ▼
+            emitters: WASM (direct binary) · JS/TS · Rust · Python · Go
+```
+
+- **Rules with written answers** (`->` lines): the written answer is lowered to
+  AMI, a small bit-vector expression tree, and proven against the rule first. The
+  search then looks only for *cheaper* equivalent candidates.
+- **Property-only contracts** (no answer written): the search enumerates
+  candidates by WASM instruction cost and feeds each Z3 counterexample back as a
+  filter (CEGIS). Example: from `ensures result == x *% 8` it finds `x << 3`
+  and proves it equal for all 2³² inputs.
+- **Range safety**: every `+ - * /` is checked to stay inside 0..2³²−1 (or the
+  64-bit range with `with big numbers`) for every allowed input. A rule that
+  could overflow is refused with a message.
+- **Beyond SMT**: facts about lists of any length (sums, min/max,
+  proportional shares), `repeat` loops and self-recursive rules are proven once
+  in Lean 4 ([proofs/lean](proofs/lean)); each rule then needs only an SMT check
+  of its own step.
+
+The language also has negative numbers, fixed decimals, lists, records, choice
+types, text answers and multi-file modules. See [writing specs](docs/writing-specs.md).
+
+---
+
+## What is proven, and what is only tested
+
+| Part | Status | How |
+|---|---|---|
+| The rule's answer for every allowed input | **Proven** | Z3, bit-vector semantics ([semantics](docs/semantics.md)) |
+| No overflow; contradictory `need` lines are reported | **Proven** | Z3 |
+| `promise` lines; list, loop and recursion facts | **Proven** | Z3 plus Lean 4 lemmas |
+| Generated JS, Python, Rust, Go and WASM equal the proven expression | **Tested** | Differential tests: example rules run at their `need` boundaries through AMI, WASM, JS and Python and must agree; Rust and Go output is compiled and spot-checked |
+| Parser (`.ax` source to contract IR) | Trusted | Unit and example tests |
+| SMT encoding (`axiom-verify`) | Trusted | Unit tests and a reference evaluator |
+| Z3, Lean | Trusted | External tools |
+| Page effects (host calls) | **Unverified** | Marked `UNVERIFIED` in every build report |
+
+The proof says the code does what **the rule** says. Whether the rule says what
+you meant is for you to read; `axiom analyze` reports rules whose answer is not
+unique.
+
+---
+
+## An experiment: do coding agents need this?
+
+I tested the idea that matters most for this project: will an AI coding agent
+write money calculations more correctly through Synthetix than by writing JS
+directly? ([benchmarks/agent-eval](benchmarks/agent-eval))
+
+- 12 tasks: shipping, card fees, progressive tax, bill splitting, late fees,
+  coupons, prorated refunds, plus 2 tasks whose intermediates pass 2⁵³.
+- 4 conditions: {Haiku, Sonnet} × {write JS, write `.ax` and build}.
+- Scored against 34,662 hidden boundary and random cases from an
+  independent oracle.
+
+**Result: every condition was 100% correct.** With a clear spec, current models
+did not make the errors Synthetix prevents (both JS agents noticed the 2⁵³ trap
+and used `BigInt`). The `.ax` route took 1.4–3× the time. Agents learned the
+language from the docs alone and had every rule verified within two minutes.
+
+What this does not measure: ambiguous or wrong specs, regressions when rules
+change, and the cost of human review. If formal rules pay off, it is there.
+
+---
+
+## Quick start
+
+Install a release binary (`npm install -g synthetix-cli`, GitHub Releases, or
+the VS Code extension, see [setup](docs/setup.md)), or build from source:
+
+```bash
+cargo build -p axiom-cli --release
 
 # Prove and run one rule
-./target/debug/axiom run examples/rules/fit_price.ax -- 10 20 80   # result: 20
+./target/release/axiom run examples/rules/fit_price.ax -- 10 20 80   # result: 20
 
-# Add proven rules to an app you already have (detects JS/TS, Rust, Python or Go)
-cd path/to/your-app && axiom init     # then: cd rules && axiom build
-
-# Start a web project
-./target/debug/axiom new my-app
-cd my-app
-../target/debug/axiom dev
+# Add proven rules to an existing app (detects JS/TS, Rust, Python or Go)
+cd path/to/your-app && axiom init rules && cd rules && axiom build
 ```
 
-A rule looks like this:
+More examples: [examples/](examples) (rules, any-length lists, recursion,
+modules, a bill-splitting app). Limits: [limitations](docs/limitations.md).
 
-```
-fit_price(price, min, max)
-  need min <= max
+---
 
-  price < min -> min
-  price > max -> max
-  else -> price
-```
+## Repository
 
-A page uses the rules:
-
-```
-from logic: fit_price
-
-page Shop
-  save price, min, max = 0
-  result = 0
-
-  ask "Price" for price
-  ask "Min" for min
-  ask "Max" for max
-  show result
-  when "Fit" is clicked
-    result = fit_price(price, min, max)
+```text
+crates/
+  axiom-parser/      .ax lexer, parser, type checks, range analysis
+  axiom-ami/         AMI expression tree and evaluator
+  axiom-verify/      SMT encoding, Z3 proofs, reference evaluator
+  axiom-synth/       cost-ordered search with counterexample feedback
+  axiom-wasm/        direct WASM binary emission and wasmi runtime
+  axiom-project/     multi-file projects, imports, linking
+  axiom-application/ application values and the boundary into verified WASM
+  axiom-cli/         `axiom` command, JS/Rust/Python/Go emitters, Lean export
+proofs/lean/         Lean 4 lemmas for lists, loops, settlement
+editors/vscode/      .ax syntax and commands
+benchmarks/          agent experiment
+docs/                language guide, semantics, design notes, premortem
 ```
 
-See [writing specs](docs/writing-specs.md) for the full syntax and
-[limitations](docs/limitations.md) for what is not supported. Examples:
-`examples/rules`, `examples/web-counter`, `examples/policy-calculator`, and
-`examples/split-bill`.
+Crate dependency direction is enforced by a test
+(`crates/axiom-cli/tests/crate_boundaries.rs`).
 
-The old contract syntax (`contract`, `ensures`, `{ }`) is no longer accepted in
-user files. It remains only as the internal format and in `tests/legacy`.
+---
+
+## How this was built
+
+I built Synthetix with AI coding agents (Claude Code) doing implementation work
+alongside me. I set the direction, wrote the design and the acceptance rules,
+reviewed the changes, and decided what shipped.
+
+What made that work was the parts that do not depend on trusting the agent:
+
+- **The verifier checks the agent.** A rule is either proven or refused; an
+  agent cannot talk its way past Z3. Emitter output has to agree with the proven
+  expression in differential tests.
+- **Rules agents must follow are enforced, not just written.** [AGENTS.md](AGENTS.md)
+  lists each rule next to the check that fails when it is broken: CI runs the
+  tests, doctests and `cargo fmt`, and a test enforces the crate dependency
+  direction.
+- **Work goes through issues and pull requests.** Specs live in GitHub Issues,
+  each change lands as a PR that CI must pass, and releases are cut from `main`.
+- **The bugs that got through are written down.** The 6.0.4 signed-comparison
+  bug was in the verifier, the one part that nothing else checks. That is why
+  the table above lists Z3 and the verifier as trusted, not proven.
+
+The agent experiment above used the same setup the other way around: agents as
+the users, the tool as the thing under test.
+
+---
+
+## What I learned
+
+- **Proving is the easy part to scope; knowing who needs it is not.** The
+  pipeline works, and I could measure it. I did not find users before building
+  six major versions, and the agent experiment showed the most obvious use case
+  is weaker than I assumed.
+- **Say what is proven, precisely.** The proof covers the expression; the
+  emitters are tested, and the verifier itself is trusted. A verifier bug that
+  treated some signed comparisons as unsigned (fixed in 6.0.4) showed why the
+  table above matters.
+- **Write the failure down first.** [docs/premortem-2027-12.md](docs/premortem-2027-12.md)
+  lists how this project could fail, each with a leading indicator. The
+  experiment above came from it.
 
 ## License
 

@@ -1,0 +1,10 @@
+deposit_interest(principal, rate_bp, days) with big numbers
+  need principal <= 1000000000000
+  need rate_bp <= 2000
+  need days <= 366
+  always -> principal * rate_bp * days / 3650000
+
+contract_total(unit_price, qty) with big numbers
+  need unit_price <= 1000000000000
+  need qty <= 1000
+  always -> round(unit_price * qty * 97 / 100)
