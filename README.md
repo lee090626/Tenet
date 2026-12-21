@@ -169,8 +169,7 @@ benchmarks/          agent experiment
 docs/                language guide, semantics, design notes, premortem
 ```
 
-Crate dependency direction is enforced by a test
-(`crates/axiom-cli/tests/crate_boundaries.rs`).
+Crate dependency direction is enforced by [a test](crates/axiom-cli/tests/crate_boundaries.rs).
 
 ---
 
@@ -185,10 +184,14 @@ What made that work was the parts that do not depend on trusting the agent:
 - **The verifier checks the agent.** A rule is either proven or refused; an
   agent cannot talk its way past Z3. Emitter output has to agree with the proven
   expression in differential tests.
-- **Rules agents must follow are enforced, not just written.** [AGENTS.md](AGENTS.md)
-  lists each rule next to the check that fails when it is broken: CI runs the
-  tests, doctests and `cargo fmt`, and a test enforces the crate dependency
-  direction.
+- **Rules agents must follow are enforced, not just written.** Each rule in the
+  agents' instructions is paired with the check that fails when it is broken:
+  [CI](.github/workflows/ci.yml) runs the tests, doctests and `cargo fmt`,
+  [a test](crates/axiom-cli/tests/crate_boundaries.rs) enforces the crate
+  dependency direction, and [another](crates/axiom-cli/tests/readme_facts.rs)
+  checks this README's version, links, crate list and benchmark numbers against
+  their sources. When I had to correct an agent twice for the same mistake, the
+  fix was a new check, not a longer instruction.
 - **Work goes through issues and pull requests.** Specs live in GitHub Issues,
   each change lands as a PR that CI must pass, and releases are cut from `main`.
 - **The bugs that got through are written down.** The 6.0.4 signed-comparison

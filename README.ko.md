@@ -163,8 +163,7 @@ benchmarks/          에이전트 실험
 docs/                언어 안내, 의미론, 설계 노트, premortem
 ```
 
-크레이트 의존 방향은 테스트가 강제합니다
-(`crates/axiom-cli/tests/crate_boundaries.rs`).
+크레이트 의존 방향은 [테스트](crates/axiom-cli/tests/crate_boundaries.rs)가 강제합니다.
 
 ---
 
@@ -179,9 +178,12 @@ Synthetix는 AI 코딩 에이전트(Claude Code)가 구현을 함께 맡는 방�
 - **검증기가 에이전트를 검사한다.** 규칙은 증명되거나 거부될 뿐이고, 에이전트가
   말로 Z3를 넘어갈 수는 없습니다. 출력기 결과는 차등 테스트에서 증명된 식과 같아야
   합니다.
-- **에이전트가 지킬 규칙은 적어두는 데서 끝나지 않고 강제된다.** [AGENTS.md](AGENTS.md)는
-  규칙마다 어기면 실패하는 검사를 옆에 적어 둡니다. CI가 테스트, doctest,
-  `cargo fmt`를 돌리고, 크레이트 의존 방향은 테스트가 강제합니다.
+- **에이전트가 지킬 규칙은 적어두는 데서 끝나지 않고 강제된다.** 에이전트 지침의
+  규칙마다 어기면 실패하는 검사가 짝지어져 있습니다. [CI](.github/workflows/ci.yml)가
+  테스트, doctest, `cargo fmt`를 돌리고, [테스트 하나](crates/axiom-cli/tests/crate_boundaries.rs)가
+  크레이트 의존 방향을, [또 하나](crates/axiom-cli/tests/readme_facts.rs)가 이 README의
+  버전, 링크, 크레이트 목록, 실험 숫자를 원본과 대조합니다. 같은 실수를 두 번 고쳐야
+  했을 때는 지침을 늘리지 않고 검사를 하나 더 만들었습니다.
 - **작업은 이슈와 PR로 흐른다.** 명세는 GitHub Issues에 두고, 모든 변경은 CI를
   통과해야 하는 PR로 들어가며, 릴리스는 `main`에서 만듭니다.
 - **빠져나간 버그는 기록한다.** 6.0.4의 부호 있는 비교 버그는 검증기에 있었고,
