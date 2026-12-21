@@ -1,0 +1,213 @@
+# Synthetix
+
+[English](README.md) · 한국어
+
+> **구현 코드는 없다. 검증된 계약만 있다.**
+
+Synthetix는 가격, 수수료, 나눠 내기, 한도 같은 작은 계산 규칙을
+**허용된 모든 입력에서 맞다고 증명된 코드**로 바꾼 뒤, JS/TS, Rust, Python, Go용
+평범한 라이브러리나 WebAssembly로 내보냅니다.
+
+사용자는 무엇이 성립해야 하는지만 씁니다. `axiom`이 규칙을 검사하고, 구현을
+탐색하고, Z3 SMT 솔버로 증명한 다음 코드를 만듭니다.
+
+**상태: 안정 버전 (6.1.2).** 처음부터 끝까지 동작하고 Linux, Windows, macOS용으로
+배포되어 있습니다. 증명된 규칙이 어디서 효과가 있는지 시험하는 동안 새 언어 기능은
+보류합니다. [실험](#실험-코딩-에이전트에게-이게-필요한가)과
+[배운 것](#배운-것)을 보세요.
+
+---
+
+## 30초 예시
+
+규칙:
+
+```
+# What each person pays: total split evenly, rounded up to 100 won.
+per_person(total, people)
+  need total <= 10000000
+  need people >= 1 and people <= 50
+  each = up(total / people)
+  always -> up(each / 100) * 100
+```
+
+빌드:
+
+```bash
+cd my-app && axiom init rules --emit js && cd rules && axiom build
+```
+
+```
+verified: per_person
+proof_result: VERIFIED
+```
+
+앱에서는 다른 함수처럼 씁니다:
+
+```js
+import { per_person } from "./rules/dist/contracts.js";
+per_person(10001, 3); // 3400
+per_person(10001, 0); // throws RangeError: per_person: input violates a requires clause
+```
+
+`axiom`은 코드를 쓰기 전에, `need` 줄이 허용하는 모든 `total`과 `people`에서 답이
+규칙의 답과 같고 어떤 단계도 넘치지 않는다는 것을 증명했습니다.
+
+---
+
+## 동작 원리
+
+```text
+ .ax rule ──► axiom-parser ──► contract IR
+                                   │
+                                   ▼
+                  axiom-synth: cost-ordered candidate search  ◄─┐
+                                   │ candidate (AMI)            │ counterexample
+                                   ▼                            │
+                  axiom-verify: Z3 query  ∃x. candidate(x) ≠ spec(x)
+                                   │ UNSAT = proven for all inputs
+                                   ▼
+            emitters: WASM (direct binary) · JS/TS · Rust · Python · Go
+```
+
+- **답을 직접 쓴 규칙** (`->` 줄): 쓴 답을 작은 비트벡터 식 트리인 AMI로 바꾸고
+  먼저 규칙과 같다는 것을 증명합니다. 그다음 탐색은 더 싼 동치 후보만 찾습니다.
+- **성질만 쓴 계약** (답을 쓰지 않음): WASM 명령 비용 순서로 후보를 나열하고, Z3가
+  찾은 반례를 다시 걸러내는 조건으로 넣습니다 (CEGIS). 예: `ensures result == x *% 8`
+  에서 `x << 3`을 찾아 2³²개 입력 전부에서 같다고 증명합니다.
+- **범위 안전성**: 모든 `+ - * /`가 허용된 모든 입력에서 0..2³²−1 안에
+  머무는지 확인합니다 (`with big numbers`면 64비트 범위). 넘칠 수 있는 규칙은
+  메시지와 함께 거부합니다.
+- **SMT 너머**: 길이에 상관없는 리스트에 대한 사실(합, 최솟값/최댓값, 비례 배분),
+  `repeat` 반복, 자기 재귀 규칙은 Lean 4에서 한 번 증명해 두었습니다
+  ([proofs/lean](proofs/lean)). 각 규칙은 자기 단계만 SMT로 확인하면 됩니다.
+
+언어에는 음수, 고정 소수, 리스트, 레코드, 선택 타입, 텍스트 답, 여러 파일 모듈도
+있습니다. [규칙 쓰는 법](docs/writing-specs.md)을 보세요.
+
+---
+
+## 무엇이 증명이고 무엇이 테스트인가
+
+| 부분 | 상태 | 방법 |
+|---|---|---|
+| 허용된 모든 입력에서 규칙의 답 | **증명** | Z3, 비트벡터 의미론 ([semantics](docs/semantics.md)) |
+| 넘침 없음, 서로 모순인 `need` 줄 보고 | **증명** | Z3 |
+| `promise` 줄, 리스트·반복·재귀에 대한 사실 | **증명** | Z3와 Lean 4 보조정리 |
+| 생성된 JS, Python, Rust, Go, WASM이 증명된 식과 같음 | **테스트** | 차등 테스트: 예시 규칙을 `need` 경계값에서 AMI, WASM, JS, Python으로 돌려 결과가 같아야 함. Rust와 Go 출력은 컴파일하고 일부만 확인 |
+| 파서 (`.ax` 소스 → contract IR) | 신뢰 | 단위 테스트, 예시 테스트 |
+| SMT 인코딩 (`axiom-verify`) | 신뢰 | 단위 테스트와 참조 평가기 |
+| Z3, Lean | 신뢰 | 외부 도구 |
+| 페이지 effect (호스트 호출) | **검증 안 됨** | 모든 빌드 보고서에 `UNVERIFIED`로 표시 |
+
+증명이 말해주는 것은 코드가 **규칙**대로 동작한다는 것입니다. 규칙이 의도와 같은지는
+사람이 읽어야 합니다. `axiom analyze`는 답이 하나로 정해지지 않는 규칙을 알려줍니다.
+
+---
+
+## 실험: 코딩 에이전트에게 이게 필요한가?
+
+이 프로젝트에 가장 중요한 가정을 시험했습니다. AI 코딩 에이전트가 JS를 직접 쓸 때보다
+Synthetix를 거칠 때 돈 계산을 더 정확하게 쓸까? ([benchmarks/agent-eval](benchmarks/agent-eval))
+
+- 과제 12개: 배송비, 카드 수수료, 누진세, 나눠 내기, 연체료, 쿠폰, 일할 환불,
+  그리고 중간값이 2⁵³을 넘는 과제 2개.
+- 조건 4개: {Haiku, Sonnet} × {JS 직접 작성, `.ax` 작성 후 빌드}.
+- 독립 오라클로 만든 숨겨진 경계값·무작위 케이스 34,662개로 채점.
+
+**결과: 모든 조건이 100% 정답.** 명세가 분명하면 지금 모델은 Synthetix가 막아주는
+오류를 내지 않았습니다 (두 JS 에이전트 모두 2⁵³ 함정을 알아채고 `BigInt`를 썼습니다).
+`.ax` 경로는 시간이 1.4–3배 걸렸습니다. 에이전트는 문서만 보고 언어를 익혀 2분 안에
+모든 규칙을 검증받았습니다.
+
+이 실험이 재지 못한 것: 모호하거나 틀린 명세, 규칙을 바꿀 때의 회귀, 사람이 검토하는
+비용. 형식 규칙이 효과가 있다면 거기일 것입니다.
+
+---
+
+## 빠른 시작
+
+배포된 바이너리를 설치하거나 (`npm install -g synthetix-cli`, GitHub Releases,
+VS Code 확장, [설치](docs/setup.md) 참고) 소스에서 빌드합니다:
+
+```bash
+cargo build -p axiom-cli --release
+
+# 규칙 하나를 증명하고 실행
+./target/release/axiom run examples/rules/fit_price.ax -- 10 20 80   # result: 20
+
+# 기존 앱에 증명된 규칙 추가 (JS/TS, Rust, Python, Go 자동 감지)
+cd path/to/your-app && axiom init rules && cd rules && axiom build
+```
+
+더 많은 예시: [examples/](examples) (규칙, 길이 무관 리스트, 재귀, 모듈, 나눠 내기 앱).
+제한 사항: [limitations](docs/limitations.md).
+
+---
+
+## 저장소 구조
+
+```text
+crates/
+  axiom-parser/      .ax 렉서, 파서, 타입 검사, 범위 분석
+  axiom-ami/         AMI 식 트리와 평가기
+  axiom-verify/      SMT 인코딩, Z3 증명, 참조 평가기
+  axiom-synth/       반례 피드백을 쓰는 비용 순서 탐색
+  axiom-wasm/        WASM 바이너리 직접 생성과 wasmi 런타임
+  axiom-project/     여러 파일 프로젝트, import, 링크
+  axiom-application/ 앱 값과 검증된 WASM으로 들어가는 경계
+  axiom-cli/         `axiom` 명령, JS/Rust/Python/Go 출력기, Lean 내보내기
+proofs/lean/         리스트, 반복, 정산에 대한 Lean 4 보조정리
+editors/vscode/      .ax 문법과 명령
+benchmarks/          에이전트 실험
+docs/                언어 안내, 의미론, 설계 노트, premortem
+```
+
+크레이트 의존 방향은 [테스트](crates/axiom-cli/tests/crate_boundaries.rs)가 강제합니다.
+
+---
+
+## 만든 과정
+
+Synthetix는 AI 코딩 에이전트(Claude Code)가 구현을 함께 맡는 방식으로 만들었습니다.
+저는 방향을 정하고, 설계와 합격 기준을 쓰고, 변경을 검토하고, 무엇을 내보낼지
+결정했습니다.
+
+이게 가능했던 건 에이전트를 믿지 않아도 되는 부분들 덕분입니다:
+
+- **검증기가 에이전트를 검사한다.** 규칙은 증명되거나 거부될 뿐이고, 에이전트가
+  말로 Z3를 넘어갈 수는 없습니다. 출력기 결과는 차등 테스트에서 증명된 식과 같아야
+  합니다.
+- **에이전트가 지킬 규칙은 적어두는 데서 끝나지 않고 강제된다.** 에이전트 지침의
+  규칙마다 어기면 실패하는 검사가 짝지어져 있습니다. [CI](.github/workflows/ci.yml)가
+  테스트, doctest, `cargo fmt`를 돌리고, [테스트 하나](crates/axiom-cli/tests/crate_boundaries.rs)가
+  크레이트 의존 방향을, [또 하나](crates/axiom-cli/tests/readme_facts.rs)가 이 README의
+  버전, 링크, 크레이트 목록, 실험 숫자를 원본과 대조합니다. 같은 실수를 두 번 고쳐야
+  했을 때는 지침을 늘리지 않고 검사를 하나 더 만들었습니다.
+- **작업은 이슈와 PR로 흐른다.** 명세는 GitHub Issues에 두고, 모든 변경은 CI를
+  통과해야 하는 PR로 들어가며, 릴리스는 `main`에서 만듭니다.
+- **빠져나간 버그는 기록한다.** 6.0.4의 부호 있는 비교 버그는 검증기에 있었고,
+  검증기는 다른 무엇도 검사하지 않는 유일한 부분입니다. 그래서 위 표에서 Z3와 검증기를
+  "증명"이 아니라 "신뢰"로 적었습니다.
+
+위의 에이전트 실험은 같은 구성을 반대로 쓴 것입니다. 에이전트가 사용자이고, 도구가
+시험 대상입니다.
+
+---
+
+## 배운 것
+
+- **증명은 범위를 정하기 쉬운 부분이고, 누가 필요로 하는지는 그렇지 않다.**
+  파이프라인은 동작하고 측정할 수 있었습니다. 하지만 메이저 버전 6개를 만들 때까지
+  사용자를 찾지 못했고, 에이전트 실험은 가장 뻔한 쓰임새가 제가 가정한 것보다
+  약하다는 것을 보여줬습니다.
+- **무엇이 증명인지 정확히 말해야 한다.** 증명은 식을 덮고, 출력기는 테스트되며,
+  검증기 자체는 신뢰합니다. 일부 부호 있는 비교를 부호 없는 비교로 다룬 검증기
+  버그(6.0.4에서 수정)가 위 표가 왜 중요한지 보여줬습니다.
+- **실패를 먼저 적어라.** [docs/premortem-2027-12.md](docs/premortem-2027-12.md)에
+  이 프로젝트가 실패할 수 있는 방식과 각각의 선행 지표를 적었습니다. 위 실험도
+  거기서 나왔습니다.
+
+## 라이선스
+
+[MIT](LICENSE-MIT) 또는 [Apache-2.0](LICENSE-APACHE) 중 원하는 쪽으로 사용할 수 있습니다.
