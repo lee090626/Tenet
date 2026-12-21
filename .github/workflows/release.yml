@@ -122,7 +122,7 @@ jobs:
         run: |
           cargo build --locked --release -p axiom-cli --target ${{ matrix.target }}
       - name: Save Z3 build
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/#278-win-z3-cache') && steps.z3_cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.z3_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
