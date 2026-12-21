@@ -11,7 +11,7 @@ Issues and specs for this repo live in GitHub Issues. Use `gh` from this checkou
 - Record blockers with native issue dependencies; otherwise use `Blocked by: #<n>`.
 - Comment or manage labels with `gh issue comment` and `gh issue edit`.
 - Before the first issue write in a session, confirm the target with `gh repo view --json nameWithOwner`.
-- File issues only in `lee090626/synthetix`, never in `mattpocock/skills`.
+- File issues only in `lee090626/Tenet`, never in `mattpocock/skills`.
 
 ## Pull requests as a triage surface
 

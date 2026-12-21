@@ -8,12 +8,12 @@
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/lee090626/synthetix.git",
+    "url": "https://github.com/lee090626/Tenet.git",
     "directory": "editors/vscode"
   },
-  "homepage": "https://github.com/lee090626/synthetix#readme",
+  "homepage": "https://github.com/lee090626/Tenet#readme",
   "bugs": {
-    "url": "https://github.com/lee090626/synthetix/issues"
+    "url": "https://github.com/lee090626/Tenet/issues"
   },
   "engines": {
     "vscode": "^1.85.0"

@@ -1,6 +1,6 @@
 # Tenet
 
-Editor support for [Tenet](https://github.com/lee090626/synthetix) rules
+Editor support for [Tenet](https://github.com/lee090626/Tenet) rules
 (`.ax` files). In a rule you write what must hold, such as prices, fees, splits
 or limits. The `tenet` tool proves the rule correct for every allowed input with
 the Z3 SMT solver, then generates code for JS/TS, Rust, Python, Go or
@@ -65,10 +65,10 @@ included binary, then `tenet.cliPath`.
 
 ## Learn more
 
-- [Writing rules](https://github.com/lee090626/synthetix/blob/main/docs/writing-specs.md)
-- [What is proven, and what is only tested](https://github.com/lee090626/synthetix#what-is-proven-and-what-is-only-tested)
-- [Limitations](https://github.com/lee090626/synthetix/blob/main/docs/limitations.md)
-- [Report a problem](https://github.com/lee090626/synthetix/issues)
+- [Writing rules](https://github.com/lee090626/Tenet/blob/main/docs/writing-specs.md)
+- [What is proven, and what is only tested](https://github.com/lee090626/Tenet#what-is-proven-and-what-is-only-tested)
+- [Limitations](https://github.com/lee090626/Tenet/blob/main/docs/limitations.md)
+- [Report a problem](https://github.com/lee090626/Tenet/issues)
 
 ## Developing this extension
 
