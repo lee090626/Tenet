@@ -1,5 +1,24 @@
 # Changelog
 
+## 6.2.0 - 2026-12-21
+
+A minor release: the range check now uses `or` in `need` lines, `is not`, and limits on whole expressions, so rules it used to refuse while they could not overflow now build. Rules that built in 6.1.3 build and give the same answers, except rules whose `need` lines contradict each other or compare an input with a number that wraps; see Changed.
+
+### Added
+
+- The range check uses `need a or b` (and a failed `a and b` from an earlier rule): when one side cannot hold, the other does; when both can, each input stays within what either side allows. For example, with `need kind is not 2 or (value >= 1 and value <= 90)`, a rule reached only when `kind` is 2 knows `value` is at most 90 (#270).
+- `x is not N` takes `N` off the range of `x` when `N` is its lowest or highest value, so a failed `kind is 0` leaves `kind` at 1 or more.
+- A condition on a whole expression bounds that expression, as `days - 3 <= 30` inside `min(days - 3, 30)`. The expression's own parts are still checked for overflow first.
+- A branch that no input can reach is no longer range-checked.
+- The VS Code extension has an icon.
+
+### Changed
+
+- `need` lines that no input can meet, such as `need d <= 0` with `need d is not 0`, are now refused with "no input meets every `need` line".
+- A condition on an expression or number that can wrap, such as `need x > 1000000 * 1000000`, is not used as a range fact, because the generated code compares the wrapped value.
+- A range error inside the addition that `round(a / b)` or `up(a / b)` becomes now says so, for example "`x * 3 + 50` can reach 4294967345 (...), from the rounding in `round(x * 3 / 100)`" (#272).
+- The VS Code extension page was rewritten for users, with settings, links and keywords (#268).
+
 ## 6.1.3 - 2026-12-21
 
 A patch release: range errors now say which expression goes out of range and how to fix it, and a very large product of numbers no longer crashes a debug build. Rules build and verify the same way as in 6.1.2; only the text of range errors changed.
