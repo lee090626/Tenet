@@ -1,5 +1,5 @@
 //! Rules that call themselves (issue #225, M2): the code emitted for JS,
-//! Python, Go and Rust and `axiom run` give the answers written here by hand.
+//! Python, Go and Rust and `tenet run` give the answers written here by hand.
 
 mod support;
 use support::{

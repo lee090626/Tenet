@@ -1,4 +1,4 @@
-//! `axiom init`: adds a rules folder to the app in the current directory,
+//! `tenet init`: adds a rules folder to the app in the current directory,
 //! set up for that app's language, and says how to import the proven rules
 //! from there.
 //!
@@ -65,15 +65,15 @@ pub fn init_command(args: &[String]) -> Result<(), String> {
             .is_some()
     {
         return Err(format!(
-            "{folder} already exists and is not empty; choose another name: axiom init <folder>"
+            "{folder} already exists and is not empty; choose another name: tenet init <folder>"
         ));
     }
     fs::create_dir_all(&root).map_err(|error| format!("cannot create {folder}: {error}"))?;
     let config = format!(
-        "[project]\nentry = \"rules.ax\"\nemit = \"{emit}\"  # from {reason}; `axiom build --emit <language>` overrides it\n"
+        "[project]\nentry = \"rules.ax\"\nemit = \"{emit}\"  # from {reason}; `tenet build --emit <language>` overrides it\n"
     );
     for (name, contents) in [
-        ("synthetix.toml", config.as_str()),
+        (axiom_project::CONFIG, config.as_str()),
         ("rules.ax", STARTER_RULES),
     ] {
         // `create_new`: never follow or replace a file that appeared meanwhile.
@@ -85,9 +85,9 @@ pub fn init_command(args: &[String]) -> Result<(), String> {
             .map_err(|error| format!("cannot write {folder}/{name}: {error}"))?;
     }
 
-    println!("created: {folder}/rules.ax, {folder}/synthetix.toml");
+    println!("created: {folder}/rules.ax, {folder}/tenet.toml");
     println!("language: {} (from {reason})", language_name(emit));
-    println!("next: cd {folder} && axiom build");
+    println!("next: cd {folder} && tenet build");
     println!("then, from your app:");
     for line in usage(emit, folder, &app) {
         println!("  {line}");
@@ -127,7 +127,7 @@ fn detect(app: &Path) -> Result<(&'static str, String), String> {
     match languages.as_slice() {
         [emit] => Ok((emit, found[0].0.to_string())),
         [] => Err(format!(
-            "cannot tell this app's language: none of {} is here; choose one: axiom init --emit {}",
+            "cannot tell this app's language: none of {} is here; choose one: tenet init --emit {}",
             MARKERS
                 .iter()
                 .map(|(file, _)| *file)
@@ -136,7 +136,7 @@ fn detect(app: &Path) -> Result<(&'static str, String), String> {
             crate::web::emit_names("|")
         )),
         _ => Err(format!(
-            "this folder has more than one language: {}; choose one: axiom init --emit <language>",
+            "this folder has more than one language: {}; choose one: tenet init --emit <language>",
             found
                 .iter()
                 .map(|(file, emit)| format!("{file} ({emit})"))

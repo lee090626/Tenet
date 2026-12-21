@@ -14,6 +14,6 @@ of `charge` bounds `bill`.
 | `bill` | Price times quantity, plus `charge`: never below the goods |
 
 ```bash
-axiom check        # prove the rules' ranges and promises
-axiom build --lean # check each proof with Lean
+tenet check        # prove the rules' ranges and promises
+tenet build --lean # check each proof with Lean
 ```

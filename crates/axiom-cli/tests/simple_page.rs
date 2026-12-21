@@ -169,7 +169,7 @@ fn list_negative_and_conditional_show_work_in_the_page() {
     fs::write(dir.join("logic.ax"), LOGIC).unwrap();
     fs::write(dir.join("main.ax"), MAIN).unwrap();
 
-    let build = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let build = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("build")
         .env_remove("AXIOM_LEGACY_SYNTAX")
         .current_dir(&dir)

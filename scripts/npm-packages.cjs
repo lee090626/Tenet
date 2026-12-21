@@ -1,5 +1,6 @@
-// Builds npm packages from release binaries: one per platform plus the
-// synthetix-cli launcher. Usage: node scripts/npm-packages.cjs <binaries> <out> <version>
+// Builds npm packages from release binaries: one per platform plus two
+// launchers, tenet-lang and synthetix-cli (its name before 7.0), which run the
+// same binary. Usage: node scripts/npm-packages.cjs <binaries> <out> <version>
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -14,35 +15,40 @@ const platforms = {
   'linux-x64': ['linux', 'x64'],
   'win32-x64': ['win32', 'x64'],
 };
-const root = path.join(__dirname, '..', 'npm', 'synthetix-cli');
-const launcher = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const npm = path.join(__dirname, '..', 'npm');
+const read = (name) => JSON.parse(fs.readFileSync(path.join(npm, name, 'package.json'), 'utf8'));
+const launchers = ['tenet-lang', 'synthetix-cli'].map(read);
+// Both launchers depend on the same platform packages, which keep their names.
+const { optionalDependencies } = launchers[0];
 
 for (const [platform, [os, cpu]] of Object.entries(platforms)) {
-  const exe = os === 'win32' ? 'axiom.exe' : 'axiom';
-  const source = path.join(binaries, `axiom-${platform}${os === 'win32' ? '.exe' : ''}`);
+  const exe = os === 'win32' ? 'tenet.exe' : 'tenet';
+  const source = path.join(binaries, `tenet-${platform}${os === 'win32' ? '.exe' : ''}`);
   const dir = path.join(out, `synthetix-cli-${platform}`);
   fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
   fs.copyFileSync(source, path.join(dir, 'bin', exe));
   fs.chmodSync(path.join(dir, 'bin', exe), 0o755);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
-    name: Object.keys(launcher.optionalDependencies).find((n) => n.endsWith(`synthetix-cli-${platform}`)),
+    name: Object.keys(optionalDependencies).find((n) => n.endsWith(`synthetix-cli-${platform}`)),
     version,
-    description: `Synthetix CLI binary for ${platform}.`,
-    license: launcher.license,
-    repository: launcher.repository,
+    description: `Tenet CLI binary for ${platform}.`,
+    license: launchers[0].license,
+    repository: launchers[0].repository,
     os: [os],
     cpu: [cpu],
     files: [`bin/${exe}`],
   }, null, 2) + '\n');
 }
 
-const dir = path.join(out, 'synthetix-cli');
-fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
-fs.copyFileSync(path.join(root, 'bin', 'axiom.js'), path.join(dir, 'bin', 'axiom.js'));
-fs.chmodSync(path.join(dir, 'bin', 'axiom.js'), 0o755);
-launcher.version = version;
-for (const name of Object.keys(launcher.optionalDependencies)) {
-  launcher.optionalDependencies[name] = version;
+for (const launcher of launchers) {
+  const dir = path.join(out, launcher.name);
+  fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
+  fs.copyFileSync(path.join(npm, 'launcher.js'), path.join(dir, 'bin', 'tenet.js'));
+  fs.chmodSync(path.join(dir, 'bin', 'tenet.js'), 0o755);
+  launcher.version = version;
+  for (const name of Object.keys(launcher.optionalDependencies)) {
+    launcher.optionalDependencies[name] = version;
+  }
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(launcher, null, 2) + '\n');
 }
-fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(launcher, null, 2) + '\n');
 console.log(`wrote npm packages ${version} to ${out}`);

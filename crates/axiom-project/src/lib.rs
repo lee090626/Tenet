@@ -40,7 +40,7 @@ pub struct ProjectConfig {
     pub root: PathBuf,
     pub entry: PathBuf,
     pub target: String,
-    /// `emit = "js"`: the language `axiom build` writes library files for
+    /// `emit = "js"`: the language `tenet build` writes library files for
     /// when no `--emit` flag is given. Checked by the CLI, which knows the names.
     pub emit: Option<String>,
     pub storage_schema_version: u32,
@@ -317,7 +317,7 @@ struct ContractDependency {
     span: Option<Span>,
 }
 
-/// Loads a project from `synthetix.toml` and links every imported module.
+/// Loads a project from `tenet.toml` and links every imported module.
 pub fn load(config_path: impl AsRef<Path>) -> Result<Project, String> {
     let config_path = config_path.as_ref();
     let config = parse_config(config_path)?;
@@ -335,7 +335,20 @@ pub fn load(config_path: impl AsRef<Path>) -> Result<Project, String> {
     link_project(config, modules)
 }
 
-/// Finds `synthetix.toml` in the supplied directory or one of its parents.
+/// The project file. `synthetix.toml`, its name before 7.0, is still read
+/// when a folder has no `tenet.toml`.
+pub const CONFIG: &str = "tenet.toml";
+const OLD_CONFIG: &str = "synthetix.toml";
+
+/// The project file in `dir`: `tenet.toml`, or else `synthetix.toml`.
+pub fn config_in(dir: &Path) -> Option<PathBuf> {
+    [CONFIG, OLD_CONFIG]
+        .into_iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.is_file())
+}
+
+/// Finds the project file in the supplied directory or one of its parents.
 pub fn find_config(start: impl AsRef<Path>) -> Result<PathBuf, String> {
     let mut current = start.as_ref().to_path_buf();
     if current.is_file() {
@@ -346,9 +359,8 @@ pub fn find_config(start: impl AsRef<Path>) -> Result<PathBuf, String> {
     }
 
     loop {
-        let candidate = current.join("synthetix.toml");
-        if candidate.is_file() {
-            return Ok(candidate);
+        if let Some(config) = config_in(&current) {
+            return Ok(config);
         }
         if !current.pop() {
             break;
@@ -356,7 +368,7 @@ pub fn find_config(start: impl AsRef<Path>) -> Result<PathBuf, String> {
     }
 
     Err(format!(
-        "cannot find synthetix.toml from {}",
+        "cannot find tenet.toml from {}",
         start.as_ref().display()
     ))
 }
@@ -2442,6 +2454,21 @@ fn validate_elements(
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn tenet_toml_is_found_first_and_synthetix_toml_still_works() {
+        let root = std::env::temp_dir().join(format!("tenet-config-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let inner = root.join("rules");
+        std::fs::create_dir_all(&inner).unwrap();
+        std::fs::write(root.join("synthetix.toml"), "").unwrap();
+        assert_eq!(find_config(&inner).unwrap(), root.join("synthetix.toml"));
+        std::fs::write(root.join("tenet.toml"), "").unwrap();
+        assert_eq!(find_config(&inner).unwrap(), root.join("tenet.toml"));
+        std::fs::remove_dir_all(&root).unwrap();
+        let error = find_config(&root).unwrap_err();
+        assert!(error.contains("cannot find tenet.toml"), "{error}");
+    }
 
     fn ident(name: &str) -> SpecExpr {
         SpecExpr::Ident(name.to_string())

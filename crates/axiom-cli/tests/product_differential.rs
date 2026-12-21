@@ -346,7 +346,7 @@ fn product_differential() {
     fs::create_dir_all(&root).unwrap();
     for (index, value) in ["-1", "4294967296", "2.5", "oops"].iter().enumerate() {
         let wasm = root.join(format!("{index}.wasm"));
-        let result = Command::new(env!("CARGO_BIN_EXE_axiom"))
+        let result = Command::new(env!("CARGO_BIN_EXE_tenet"))
             .args([
                 "run",
                 fixture("total").to_str().unwrap(),

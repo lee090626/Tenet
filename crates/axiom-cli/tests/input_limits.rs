@@ -1,6 +1,6 @@
 //! Inputs that once crashed `axiom` or never finished now fail with a
 //! message, and rules right at the limits still build with every emitter on
-//! the 2 MiB stack `axiom dev` checks files on.
+//! the 2 MiB stack `tenet dev` checks files on.
 //!
 //! Before these limits: 10,000 nested `(` or `-(`, a 10,000-term
 //! `x + x + ...`, or a chain of tall rules overflowed the stack; doubling
@@ -18,7 +18,7 @@ const PROJECT: &str = "[project]\nentry = \"rules.ax\"\n";
 /// Runs `axiom <args>` in `dir`: its exit code (`None` if a signal, such as
 /// a stack overflow's abort, ended it) and its stdout then stderr.
 fn run(dir: &Path, args: &[&str]) -> (Option<i32>, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(args)
         .current_dir(dir)
         .output()
@@ -210,7 +210,7 @@ fn a_long_chain_of_rules_fails_however_its_rules_are_named() {
 }
 
 /// Rules right at the expression limits build with every emitter on a 2 MiB
-/// main stack: the default stack of a spawned thread, which `axiom dev`'s
+/// main stack: the default stack of a spawned thread, which `tenet dev`'s
 /// watcher checks files on. Without the limits, these trees could be made
 /// arbitrarily deep.
 #[cfg(unix)]
@@ -246,7 +246,7 @@ fn rules_at_the_limits_build_on_a_two_mebibyte_stack() {
         let out = Command::new("/bin/sh")
             .arg("-c")
             .arg(format!("ulimit -s 2048 && exec \"$0\" {args}"))
-            .arg(env!("CARGO_BIN_EXE_axiom"))
+            .arg(env!("CARGO_BIN_EXE_tenet"))
             .current_dir(&dir)
             .output()
             .unwrap();
@@ -313,7 +313,7 @@ fn components_used_twice_fail_with_a_message() {
             ),
         ],
     );
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("check")
         .env("AXIOM_LEGACY_SYNTAX", "1")
         .current_dir(&dir)
@@ -350,7 +350,7 @@ fn a_chain_of_tall_rules_fails_on_a_two_mebibyte_stack() {
     let out = Command::new("/bin/sh")
         .arg("-c")
         .arg("ulimit -s 2048 && exec \"$0\" check")
-        .arg(env!("CARGO_BIN_EXE_axiom"))
+        .arg(env!("CARGO_BIN_EXE_tenet"))
         .current_dir(&dir)
         .output()
         .unwrap();
@@ -453,13 +453,13 @@ fn a_long_chain_of_imports_fails_on_a_two_mebibyte_stack() {
         .map(|(path, text)| (path.as_str(), text.as_str()))
         .collect();
     let dir = temp_project("limits-imports", &files);
-    // `axiom dev` first hashes each file and the files it names, a second
+    // `tenet dev` first hashes each file and the files it names, a second
     // walk down the same chain.
     for args in ["check", "dev --once --no-open"] {
         let out = Command::new("/bin/sh")
             .arg("-c")
             .arg(format!("ulimit -s 2048 && exec \"$0\" {args}"))
-            .arg(env!("CARGO_BIN_EXE_axiom"))
+            .arg(env!("CARGO_BIN_EXE_tenet"))
             .current_dir(&dir)
             .output()
             .unwrap();

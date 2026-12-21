@@ -11,7 +11,7 @@ whenever it holds for `n - 1`, so it holds for every `n`
 | `stairs` | A fee per floor, half above floor 10: never above n * fee |
 
 ```bash
-axiom check                  # prove every rule
-axiom build --emit python    # dist/contracts.py: triangle(100) == 5050
-axiom build --lean           # check each step's proof with Lean
+tenet check                  # prove every rule
+tenet build --emit python    # dist/contracts.py: triangle(100) == 5050
+tenet build --lean           # check each step's proof with Lean
 ```

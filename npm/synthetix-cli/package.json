@@ -1,17 +1,26 @@
 {
   "name": "synthetix-cli",
   "version": "0.0.0",
-  "description": "Synthetix CLI (axiom): verified logic to web apps.",
+  "description": "Renamed to tenet-lang: install `npm install -g tenet-lang`. This package installs the same Tenet CLI (`tenet` and `axiom` commands) during 7.x.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lee090626/synthetix.git"
   },
+  "homepage": "https://github.com/lee090626/synthetix#readme",
+  "keywords": [
+    "tenet",
+    "formal verification",
+    "z3",
+    "business rules",
+    "code generation"
+  ],
   "bin": {
-    "axiom": "bin/axiom.js"
+    "tenet": "bin/tenet.js",
+    "axiom": "bin/tenet.js"
   },
   "files": [
-    "bin/axiom.js"
+    "bin/tenet.js"
   ],
   "engines": {
     "node": ">=18"

@@ -1,4 +1,4 @@
-//! Differential check of `axiom build --emit js` against an independent Rust oracle.
+//! Differential check of `tenet build --emit js` against an independent Rust oracle.
 //! Requires `node`; the test is skipped (loudly) when it is unavailable.
 
 use std::{
@@ -18,7 +18,7 @@ fn node_available() -> bool {
 
 fn emit(name: &str, dir: &Path) -> PathBuf {
     let wasm = dir.join(format!("{name}.wasm"));
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args([
             "build",
             fixture(name).to_str().unwrap(),
@@ -128,11 +128,11 @@ fn project_build_emits_all_contracts() {
     let dir = scratch("project");
     let example =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/policy-calculator");
-    for file in ["synthetix.toml", "main.ax", "policy.ax"] {
+    for file in ["tenet.toml", "main.ax", "policy.ax"] {
         fs::copy(example.join(file), dir.join(file)).unwrap();
     }
     let build = |args: &[&str]| {
-        let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+        let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
             .arg("build")
             .args(args)
             .current_dir(&dir)
@@ -180,7 +180,7 @@ fn list_answer_rules_take_and_return_arrays() {
         "[project]\nentry = \"rules.ax\"\n",
     )
     .unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["build", "--emit", "js"])
         .current_dir(&dir)
         .output()

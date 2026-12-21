@@ -29,7 +29,7 @@ pub const MAX_VERIFIED_RECURSION_DEPTH: u32 = 16;
 /// The tallest expression tree a rule may have, counted after its calls to
 /// other rules are inlined. Parsing, checking, proving and every emitter walk
 /// expressions recursively; this keeps them inside the 2 MiB stack of the
-/// thread `axiom dev` checks files on.
+/// thread `tenet dev` checks files on.
 pub const MAX_EXPR_DEPTH: usize = 200;
 /// The most nodes one expression may have after its rule calls are inlined.
 /// Each call copies the called rule's body, so a rule calling the one before

@@ -1,4 +1,4 @@
-//! `axiom build --emit go`: the emitted package compiles with `go vet`, and
+//! `tenet build --emit go`: the emitted package compiles with `go vet`, and
 //! matches the AMI evaluator on 32-bit list rules and `settle`, and on 64-bit
 //! (`with big numbers`) invoice rules, including `need` rejections.
 //! Uses `$GO` when set, else `go` on the PATH.

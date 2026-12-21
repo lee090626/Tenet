@@ -86,7 +86,7 @@ type Items<'a> = [(&'a axiom_parser::Contract, &'a Expr, Option<&'a Expr>)];
 #[derive(Debug)]
 pub struct Emit {
     pub name: &'static str,
-    /// The language's name for people (`axiom init` prints it).
+    /// The language's name for people (`tenet init` prints it).
     pub title: &'static str,
     files: &'static [&'static str],
     emit: fn(&Items) -> Result<Vec<String>, String>,
@@ -296,7 +296,7 @@ fn build_project(
     })
 }
 
-/// `axiom build --lean`: one Lean theorem per rule in `dir`, each checked with
+/// `tenet build --lean`: one Lean theorem per rule in `dir`, each checked with
 /// `lean` when it is installed (issue #211). A rule Lean rejects, cannot
 /// decide in time, or that is not translated fails the build: with `--lean`,
 /// only proofs Lean checked pass.

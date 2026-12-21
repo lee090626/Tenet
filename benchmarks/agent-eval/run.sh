@@ -3,7 +3,7 @@
 # Usage: benchmarks/agent-eval/run.sh   (needs python3, node, and target/release/axiom)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-axiom="$here/../../target/release/axiom"
+axiom="$here/../../target/release/tenet"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 for round in round1 round2; do
@@ -17,7 +17,7 @@ for round in round1 round2; do
       *.js) cp "$src" "$dir/solution.js"; mod="$dir/solution.js" ;;
       *.ax)
         cp "$src" "$dir/rules/rules.ax"
-        printf '[project]\nentry = "rules.ax"\nemit = "js"\n' > "$dir/rules/synthetix.toml"
+        printf '[project]\nentry = "rules.ax"\nemit = "js"\n' > "$dir/rules/tenet.toml"
         (cd "$dir/rules" && "$axiom" build >/dev/null)
         mod="$dir/rules/dist/contracts.js" ;;
     esac

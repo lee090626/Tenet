@@ -1,4 +1,4 @@
-//! `axiom run <project> --action <button>` (issue #225, M6): runs one page
+//! `tenet run <project> --action <button>` (issue #225, M6): runs one page
 //! action without a browser. The project is built into `.synthetix/run`, then
 //! the generated runtime runs under Node.js, the same code the browser runs.
 //! Rules run through their verified WASM. Effects are answered by the
@@ -348,9 +348,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     let action = action.ok_or("a page run needs --action <button label>")?;
-    let config = project.join("synthetix.toml");
+    let config =
+        axiom_project::config_in(&project).unwrap_or_else(|| project.join(axiom_project::CONFIG));
     if !config.is_file() {
-        return Err(format!("no synthetix.toml in {}", project.display()));
+        return Err(format!("no tenet.toml in {}", project.display()));
     }
     let output = project.join(".synthetix").join("run");
     ensure_built(&config, &output)?;

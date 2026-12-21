@@ -724,7 +724,7 @@ fn elab(expr: &SpecExpr, s: &mut Scope<'_>) -> Result<Elaborated, String> {
                 }
             }
             Err(format!(
-                "`{name}` is not defined in this file; if it comes from another file, run `axiom check` in the project folder"
+                "`{name}` is not defined in this file; if it comes from another file, run `tenet check` in the project folder"
             ))
         }
         SpecExpr::Binary(op, lhs_expr, rhs_expr) => {

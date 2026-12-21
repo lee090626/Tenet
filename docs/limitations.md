@@ -1,6 +1,6 @@
 # Support scope and known limitations
 
-This page describes what the current Synthetix release supports and what it
+This page describes what the current Tenet release supports and what it
 does not. The detailed rules are in [semantics.md](semantics.md) and
 [application-boundary.md](application-boundary.md).
 
@@ -8,7 +8,7 @@ does not. The detailed rules are in [semantics.md](semantics.md) and
 
 - **Platforms:** CLI binaries for Linux x64, Windows x64, macOS arm64, and
   macOS x64. The VSCode extension bundles all four CLIs.
-- **Install:** GitHub Release assets, npm (`npm install -g synthetix-cli`),
+- **Install:** GitHub Release assets, npm (`npm install -g tenet-lang`),
   and the VSCode extension (see [setup.md](setup.md)).
 - **Values:** whole numbers from 0 to 4294967295; negative numbers
   (`can be negative`), decimals with 1 to 6 places (`with 2 decimals`),
@@ -16,10 +16,10 @@ does not. The detailed rules are in [semantics.md](semantics.md) and
   in range (see [writing-specs.md](writing-specs.md)).
 - **Rules:** `need` lines, `condition -> value` lines read top to bottom, and a
   final `else -> value` (or `always -> value` for a rule with one answer).
-- **Web target:** `synthetix.toml` projects with pages, state, buttons,
+- **Web target:** `tenet.toml` projects with pages, state, buttons,
   persisted state with schema migration, effects declared with `effect` (see
   writing-specs.md), and adapters through the application boundary. Start one
-  with `axiom new <dir>`.
+  with `tenet new <dir>`.
 
 ## Known limitations
 
@@ -27,7 +27,7 @@ does not. The detailed rules are in [semantics.md](semantics.md) and
   50,000 candidates and 64 MiB, adjustable with `--max-candidates`,
   `--max-memory-bytes`, `--timeout-ms`). A result of `NOT_FOUND` means no
   candidate within that budget satisfied the rule.
-- **The rule decides what is correct.** Synthetix proves the app computes
+- **The rule decides what is correct.** Tenet proves the app computes
   exactly what the rule says; whether the rule matches your intent is for you
   to read and judge.
 - **Old syntax removed from user files.** Property-only results (`ensures`)
@@ -55,7 +55,7 @@ does not. The detailed rules are in [semantics.md](semantics.md) and
   the answer's type, not whether it is true; the build reports effects as
   `UNVERIFIED`. The language has no error values: a failed answer leaves the
   page unchanged, and the transition reads `FAILED`.
-- **Headless runs need Node.js.** `axiom run <project> --action` runs the
+- **Headless runs need Node.js.** `tenet run <project> --action` runs the
   generated page under Node.js and rebuilds the project on each run.
 - **Not validated with real users.** Ergonomics and error messages reflect
   internal testing only.

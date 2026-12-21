@@ -1,4 +1,4 @@
-# Synthetix Target Semantics & Bit-Vector Specification
+# Tenet Target Semantics & Bit-Vector Specification
 
 This document defines the semantics that all pipeline components must share.
 The frozen v4.1 scalar baseline covers pure `u32`/`i32`/`bool` expressions,
@@ -160,7 +160,7 @@ and fixed unroll bound, not from WASM stack overflow behavior.
 
 ## 1. Modulo $2^{32}$ Arithmetic Equivalence
 
-A critical design requirement of Synthetix is that **the specification language, the intermediate representation, the SMT solver, and the target execution environment share identical bit-level semantics**.
+A critical design requirement of Tenet is that **the specification language, the intermediate representation, the SMT solver, and the target execution environment share identical bit-level semantics**.
 
 Any mismatch between these layers introduces a **soundness bug** (where a program is proved correct in SMT, but behaves differently when executed as WebAssembly).
 
@@ -231,7 +231,7 @@ candidates.
 
 An `ensures` clause must mention `result`; a condition about only the inputs
 does not constrain the implementation output and is rejected early. If no
-bounded candidate satisfies the clauses, Synthetix reports that the contract
+bounded candidate satisfies the clauses, Tenet reports that the contract
 may be contradictory, underconstrained, or outside the current search boundary.
 
 ## 3. Signed `i32` semantics

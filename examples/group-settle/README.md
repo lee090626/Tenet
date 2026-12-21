@@ -17,8 +17,8 @@ result; 새 모임 starts over. Every payment is kept in the `payments` table
 | `settle` (built in) | Every balance reaches 0, for any group size (Lean: `proofs/lean/Settle.lean`) |
 
 ```bash
-axiom check && axiom build   # prove 40 rules (about 17 seconds) and emit dist/
-axiom dev                    # live app
+tenet check && tenet build   # prove 40 rules (about 17 seconds) and emit dist/
+tenet dev                    # live app
 ```
 
 Rounding up can make the shares add up to a little more than was paid. That

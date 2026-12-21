@@ -13,7 +13,7 @@ list of choices. Every rule is proven like any rule.
 | `large_boxes` | How many boxes are large: at most the count |
 
 ```bash
-axiom check                  # prove every rule
-axiom build --lean           # check each proof with Lean
-axiom build --emit python    # dist/contracts.py: quote(1000, 12) == {"goods": 12000, "tax": 1200, "size": 1}
+tenet check                  # prove every rule
+tenet build --lean           # check each proof with Lean
+tenet build --emit python    # dist/contracts.py: quote(1000, 12) == {"goods": 12000, "tax": 1200, "size": 1}
 ```

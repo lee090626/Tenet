@@ -1,4 +1,4 @@
-//! `axiom run <project> --action <button>` (M6): one page action runs headlessly.
+//! `tenet run <project> --action <button>` (M6): one page action runs headlessly.
 //! A rule answer comes from the verified WASM; an effect answer comes from the
 //! adapter and is refused unless it matches the declared type.
 
@@ -48,7 +48,7 @@ fn project(name: &str, main: &str, adapter: Option<&str>) -> PathBuf {
 }
 
 fn run(dir: &PathBuf, args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let out = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .arg("run")
         .arg(dir)
         .args(args)

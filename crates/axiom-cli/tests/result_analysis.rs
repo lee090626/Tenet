@@ -9,7 +9,7 @@ fn fixture(name: &str) -> String {
 }
 
 fn analysis(name: &str, extra: &[&str]) -> serde_json::Value {
-    let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(["analyze", &fixture(name)])
         .args(extra)
         .output()
@@ -76,7 +76,7 @@ fn report_matches_stdout_and_analysis_does_not_emit_wasm() {
         "contract partial(x: u32) -> u32 { requires x <= 10; ensures x == 5 && result == 100; }",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args([
             "analyze",
             source.to_str().unwrap(),
@@ -97,7 +97,7 @@ fn report_matches_stdout_and_analysis_does_not_emit_wasm() {
     assert_eq!(fs::read(report).unwrap(), output.stdout);
     assert!(!source.with_extension("wasm").exists());
     let original = fs::read(&source).unwrap();
-    let rejected = Command::new(env!("CARGO_BIN_EXE_axiom"))
+    let rejected = Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args([
             "analyze",
             source.to_str().unwrap(),
@@ -119,7 +119,7 @@ fn invalid_analysis_options_are_rejected() {
         ["--timeout-ms", "4294967296"],
         ["--max-candidates", "1"],
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_axiom"))
+        let output = Command::new(env!("CARGO_BIN_EXE_tenet"))
             .args(["analyze", &fixture("capped")])
             .args(extra)
             .output()

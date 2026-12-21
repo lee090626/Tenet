@@ -1,4 +1,4 @@
-//! `axiom init`: a rules folder set up for the app's own language, whose
+//! `tenet init`: a rules folder set up for the app's own language, whose
 //! build never touches the app's files.
 
 use std::{
@@ -11,7 +11,7 @@ mod support;
 use support::temp_project;
 
 fn axiom(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_axiom"))
+    Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(args)
         .current_dir(dir)
         .output()
@@ -78,8 +78,8 @@ fn go_app_is_told_its_own_module_path() {
         text.contains("import contracts \"example.com/shop/pricing/dist\""),
         "{text}"
     );
-    assert!(text.contains("cd pricing && axiom build"), "{text}");
-    let config = fs::read_to_string(dir.join("pricing/synthetix.toml")).unwrap();
+    assert!(text.contains("cd pricing && tenet build"), "{text}");
+    let config = fs::read_to_string(dir.join("pricing/tenet.toml")).unwrap();
     assert!(config.contains("emit = \"go\""), "{config}");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -97,7 +97,7 @@ fn two_languages_ask_for_a_choice_and_emit_decides() {
     let chosen = axiom(&dir, &["init", "--emit", "python"]);
     assert!(chosen.status.success(), "{chosen:?}");
     assert!(stdout(&chosen).contains("Python (from --emit)"));
-    let config = fs::read_to_string(dir.join("rules/synthetix.toml")).unwrap();
+    let config = fs::read_to_string(dir.join("rules/tenet.toml")).unwrap();
     assert!(config.contains("emit = \"python\""), "{config}");
     fs::remove_dir_all(&dir).unwrap();
 }

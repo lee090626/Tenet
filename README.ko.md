@@ -1,20 +1,22 @@
-# Synthetix
+# Tenet
 
 [English](README.md) · 한국어
 
 > **구현 코드는 없다. 검증된 계약만 있다.**
 
-Synthetix는 가격, 수수료, 나눠 내기, 한도 같은 작은 계산 규칙을
+Tenet은 가격, 수수료, 나눠 내기, 한도 같은 작은 계산 규칙을
 **허용된 모든 입력에서 맞다고 증명된 코드**로 바꾼 뒤, JS/TS, Rust, Python, Go용
 평범한 라이브러리나 WebAssembly로 내보냅니다.
 
-사용자는 무엇이 성립해야 하는지만 씁니다. `axiom`이 규칙을 검사하고, 구현을
+사용자는 무엇이 성립해야 하는지만 씁니다. `tenet`이 규칙을 검사하고, 구현을
 탐색하고, Z3 SMT 솔버로 증명한 다음 코드를 만듭니다.
 
 **상태: 안정 버전 (6.2.0).** 처음부터 끝까지 동작하고 Linux, Windows, macOS용으로
 배포되어 있습니다. 증명된 규칙이 어디서 효과가 있는지 시험하는 동안 새 언어 기능은
 보류합니다. [실험](#실험-코딩-에이전트에게-이게-필요한가)과
 [배운 것](#배운-것)을 보세요.
+
+> **7.0에서 이름이 Tenet으로 바뀌었습니다.** Synthetix와 `axiom` 명령은 이제 Tenet입니다: `tenet` 명령, `tenet.toml`, `tenet.*` VS Code 설정, npm 패키지 `tenet-lang`. 7.x 동안에는 옛 이름도 동작합니다: `axiom` 명령(npm으로 설치한 경우), `synthetix.toml`, `synthetix.*` 설정, `synthetix-cli` npm 패키지.
 
 ---
 
@@ -34,7 +36,7 @@ per_person(total, people)
 빌드:
 
 ```bash
-cd my-app && axiom init rules --emit js && cd rules && axiom build
+cd my-app && tenet init rules --emit js && cd rules && tenet build
 ```
 
 ```
@@ -50,7 +52,7 @@ per_person(10001, 3); // 3400
 per_person(10001, 0); // throws RangeError: per_person: input violates a requires clause
 ```
 
-`axiom`은 코드를 쓰기 전에, `need` 줄이 허용하는 모든 `total`과 `people`에서 답이
+`tenet`은 코드를 쓰기 전에, `need` 줄이 허용하는 모든 `total`과 `people`에서 답이
 규칙의 답과 같고 어떤 단계도 넘치지 않는다는 것을 증명했습니다.
 
 ---
@@ -101,21 +103,21 @@ per_person(10001, 0); // throws RangeError: per_person: input violates a require
 | 페이지 effect (호스트 호출) | **검증 안 됨** | 모든 빌드 보고서에 `UNVERIFIED`로 표시 |
 
 증명이 말해주는 것은 코드가 **규칙**대로 동작한다는 것입니다. 규칙이 의도와 같은지는
-사람이 읽어야 합니다. `axiom analyze`는 답이 하나로 정해지지 않는 규칙을 알려줍니다.
+사람이 읽어야 합니다. `tenet analyze`는 답이 하나로 정해지지 않는 규칙을 알려줍니다.
 
 ---
 
 ## 실험: 코딩 에이전트에게 이게 필요한가?
 
 이 프로젝트에 가장 중요한 가정을 시험했습니다. AI 코딩 에이전트가 JS를 직접 쓸 때보다
-Synthetix를 거칠 때 돈 계산을 더 정확하게 쓸까? ([benchmarks/agent-eval](benchmarks/agent-eval))
+Tenet을 거칠 때 돈 계산을 더 정확하게 쓸까? ([benchmarks/agent-eval](benchmarks/agent-eval))
 
 - 과제 12개: 배송비, 카드 수수료, 누진세, 나눠 내기, 연체료, 쿠폰, 일할 환불,
   그리고 중간값이 2⁵³을 넘는 과제 2개.
 - 조건 4개: {Haiku, Sonnet} × {JS 직접 작성, `.ax` 작성 후 빌드}.
 - 독립 오라클로 만든 숨겨진 경계값·무작위 케이스 34,662개로 채점.
 
-**결과: 모든 조건이 100% 정답.** 명세가 분명하면 지금 모델은 Synthetix가 막아주는
+**결과: 모든 조건이 100% 정답.** 명세가 분명하면 지금 모델은 Tenet이 막아주는
 오류를 내지 않았습니다 (두 JS 에이전트 모두 2⁵³ 함정을 알아채고 `BigInt`를 썼습니다).
 `.ax` 경로는 시간이 1.4–3배 걸렸습니다. 에이전트는 문서만 보고 언어를 익혀 2분 안에
 모든 규칙을 검증받았습니다.
@@ -127,17 +129,17 @@ Synthetix를 거칠 때 돈 계산을 더 정확하게 쓸까? ([benchmarks/agen
 
 ## 빠른 시작
 
-배포된 바이너리를 설치하거나 (`npm install -g synthetix-cli`, GitHub Releases,
+배포된 바이너리를 설치하거나 (`npm install -g tenet-lang`, GitHub Releases,
 VS Code 확장, [설치](docs/setup.md) 참고) 소스에서 빌드합니다:
 
 ```bash
 cargo build -p axiom-cli --release
 
 # 규칙 하나를 증명하고 실행
-./target/release/axiom run examples/rules/fit_price.ax -- 10 20 80   # result: 20
+./target/release/tenet run examples/rules/fit_price.ax -- 10 20 80   # result: 20
 
 # 기존 앱에 증명된 규칙 추가 (JS/TS, Rust, Python, Go 자동 감지)
-cd path/to/your-app && axiom init rules && cd rules && axiom build
+cd path/to/your-app && tenet init rules && cd rules && tenet build
 ```
 
 더 많은 예시: [examples/](examples) (규칙, 길이 무관 리스트, 재귀, 모듈, 나눠 내기 앱).
@@ -156,7 +158,7 @@ crates/
   axiom-wasm/        WASM 바이너리 직접 생성과 wasmi 런타임
   axiom-project/     여러 파일 프로젝트, import, 링크
   axiom-application/ 앱 값과 검증된 WASM으로 들어가는 경계
-  axiom-cli/         `axiom` 명령, JS/Rust/Python/Go 출력기, Lean 내보내기
+  axiom-cli/         `tenet` 명령, JS/Rust/Python/Go 출력기, Lean 내보내기
 proofs/lean/         리스트, 반복, 정산에 대한 Lean 4 보조정리
 editors/vscode/      .ax 문법과 명령
 benchmarks/          에이전트 실험
@@ -169,7 +171,7 @@ docs/                언어 안내, 의미론, 설계 노트, premortem
 
 ## 만든 과정
 
-Synthetix는 AI 코딩 에이전트(Claude Code)가 구현을 함께 맡는 방식으로 만들었습니다.
+Tenet은 AI 코딩 에이전트(Claude Code)가 구현을 함께 맡는 방식으로 만들었습니다.
 저는 방향을 정하고, 설계와 합격 기준을 쓰고, 변경을 검토하고, 무엇을 내보낼지
 결정했습니다.
 

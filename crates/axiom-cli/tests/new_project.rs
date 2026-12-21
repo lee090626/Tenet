@@ -1,7 +1,7 @@
 use std::{fs, process::Command};
 
 fn axiom(dir: &std::path::Path, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_axiom"))
+    Command::new(env!("CARGO_BIN_EXE_tenet"))
         .args(args)
         .current_dir(dir)
         .output()

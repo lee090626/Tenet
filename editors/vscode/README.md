@@ -1,8 +1,8 @@
 # Tenet
 
-Editor support for [Synthetix](https://github.com/lee090626/synthetix) rules
+Editor support for [Tenet](https://github.com/lee090626/synthetix) rules
 (`.ax` files). In a rule you write what must hold, such as prices, fees, splits
-or limits. The `axiom` tool proves the rule correct for every allowed input with
+or limits. The `tenet` tool proves the rule correct for every allowed input with
 the Z3 SMT solver, then generates code for JS/TS, Rust, Python, Go or
 WebAssembly.
 
@@ -17,9 +17,9 @@ per_person(total, people)
 
 ## Features
 
-- **Checks on save.** Saving an `.ax` file runs `axiom check`. Errors appear in
+- **Checks on save.** Saving an `.ax` file runs `tenet check`. Errors appear in
   the Problems panel, including range errors that name the expression that can
-  overflow and the `need` lines to change. In a folder with `synthetix.toml` the
+  overflow and the `need` lines to change. In a folder with `tenet.toml` the
   whole project is checked.
 - **Syntax highlighting** for rules, `need` lines, `->` answers, modules, pages
   and records.
@@ -29,25 +29,25 @@ per_person(total, people)
   The explanations are in Korean.
 - **Formatting** indents rule lines and lines up their `->` answers.
 - **Run buttons** in the editor title bar:
-  - `Synthetix: Run Contract` proves and runs a single-rule file with the
+  - `Tenet: Run Contract` proves and runs a single-rule file with the
     inputs you type.
-  - `Synthetix: Start Web Dev Server` runs `axiom dev` for a project with
+  - `Tenet: Start Web Dev Server` runs `tenet dev` for a project with
     pages and opens it in the browser.
 
 ## Getting started
 
-The extension includes the `axiom` tool for Linux x64, Windows x64 and macOS
+The extension includes the `tenet` tool for Linux x64, Windows x64 and macOS
 (Intel and Apple silicon), so the features above work without a separate
 install. To build rules into code from a terminal, install the command too:
 
 ```bash
-npm install -g synthetix-cli
+npm install -g tenet-lang
 ```
 
 Then add proven rules to an app (JS/TS, Rust, Python or Go is detected):
 
 ```bash
-cd my-app && axiom init rules && cd rules && axiom build
+cd my-app && tenet init rules && cd rules && tenet build
 ```
 
 Open `rules/rules.ax` in VS Code, edit the rule, and save to check it.
@@ -56,12 +56,12 @@ Open `rules/rules.ax` in VS Code, edit the rule, and save to check it.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `synthetix.axiomPath` | `axiom` | The `axiom` used when no workspace build or included binary is found |
-| `synthetix.runInput` | `5` | The input shown first by `Synthetix: Run Contract` |
+| `tenet.cliPath` | `tenet` | The `tenet` used when no workspace build or included binary is found |
+| `tenet.runInput` | `5` | The input shown first by `Tenet: Run Contract` |
 
-The extension looks for `axiom` in this order: `target/debug/axiom` or
-`target/release/axiom` in a parent folder (a Synthetix checkout), then the
-included binary, then `synthetix.axiomPath`.
+The extension looks for `tenet` in this order: `target/debug/tenet` or
+`target/release/tenet` in a parent folder (a Tenet checkout), then the
+included binary, then `tenet.cliPath`.
 
 ## Learn more
 
@@ -74,6 +74,6 @@ included binary, then `synthetix.axiomPath`.
 
 From the repository root, build the CLI with `cargo build -p axiom-cli`, open
 `editors/vscode` in VS Code and start the Extension Development Host. Because a
-checkout's `target/debug/axiom` is found first, the host uses your current
+checkout's `target/debug/tenet` is found first, the host uses your current
 build. A local VSIX needs the built CLI copied into `bin/<platform>/`; release
 VSIX packages include the CLI binaries built by the release workflow.
