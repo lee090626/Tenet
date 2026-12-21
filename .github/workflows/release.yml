@@ -103,10 +103,33 @@ jobs:
           key: ${{ matrix.target }}
           # Tags read main's copy; a tag's own copy is never read again.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The vendored Z3 build gets its own cache. rust-cache's key changes with
+      # any Cargo.toml edit, and on a partial match it deletes target files over
+      # a week old, so Z3 was rebuilt from source (15-20 min on Windows).
+      # Restored after rust-cache so that cleanup cannot reach it.
+      - name: Restore Z3 build
+        id: z3_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            target/${{ matrix.target }}/release/build/z3-*
+            target/${{ matrix.target }}/release/.fingerprint/z3-*
+            target/${{ matrix.target }}/release/deps/*z3*
+          key: z3-${{ matrix.target }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: z3-${{ matrix.target }}-${{ env.RELEASE_RUST }}-
       - name: Build release CLI
         id: build_cli
         run: |
           cargo build --locked --release -p axiom-cli --target ${{ matrix.target }}
+      - name: Save Z3 build
+        if: github.ref == 'refs/heads/main' && steps.z3_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            target/${{ matrix.target }}/release/build/z3-*
+            target/${{ matrix.target }}/release/.fingerprint/z3-*
+            target/${{ matrix.target }}/release/deps/*z3*
+          key: z3-${{ matrix.target }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
       - name: Smoke test native release CLI
         id: smoke_cli
         shell: bash
