@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.1.3 - 2026-12-21
+
+A patch release: range errors now say which expression goes out of range and how to fix it, and a very large product of numbers no longer crashes a debug build. Rules build and verify the same way as in 6.1.2; only the text of range errors changed.
+
+### Fixed
+
+- A range error used to name only the operator, such as "`*` may go outside 0 to 4294967295; add `need name <= limit` lines for its inputs", even when the inputs already had `need` limits or the rule had several `*`. It now also names the expression as written in the rule, the value it can reach and the range of each side, for example "`subtotal * value` can reach 100000000000000 (`subtotal` is 0 to 10000000, `value` is 0 to 10000000)". When every input has a limit, it names the limits to lower, and it offers `with big numbers` only for 32-bit rules without decimals, where that is allowed. An input already bounded by `min`, as `days` in `min(days, 30) * fee`, is no longer named as one to limit. The start of the message is unchanged (#265).
+- Two numbers near 2^64 multiplied together, such as `18446744073709551615 * 18446744073709551615`, made the range check overflow: debug and test builds panicked, and release builds refused the rule with a wrong message. The rule is now refused with "can reach more than ...".
+
+### Changed
+
+- Documentation: the README was rewritten, with a Korean edition (`README.ko.md`) and a coding-agent experiment (`benchmarks/agent-eval`); a test checks the README's version, links, crate list and experiment numbers against their sources. Documentation examples and stale paths were fixed.
+
 ## 6.1.2 - 2026-12-12
 
 A patch release: `axiom` now refuses very large inputs with a message instead of crashing or running for minutes. Rules within the new size limits build and verify the same way as in 6.1.1.

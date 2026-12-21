@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.1.3 - 2026-12-21
+
+A patch release. The VS Code extension has no functional changes. Range errors from the language tools now name the expression, the value it can reach and what to change; see the main changelog for details.
+
 ## 6.1.2 - 2026-12-12
 
 A patch release. The VS Code extension has no functional changes. The language tools now reject very large expressions with a message instead of crashing or running without end; see the main changelog for details.
