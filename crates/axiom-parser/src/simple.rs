@@ -1444,10 +1444,17 @@ pub fn check_ranges(
             .collect(),
         exprs: Vec::new(),
         order: Vec::new(),
+        either: Vec::new(),
         decimals: contract.decimals > 0,
     };
     for requirement in &contract.requires {
         facts.learn(requirement, true);
+    }
+    if facts.impossible() {
+        return Err(format!(
+            "{}: no input meets every `need` line; check them for a contradiction",
+            contract.name
+        ));
     }
     let mut answer = limits;
     for ensures in &contract.ensures {
@@ -1479,21 +1486,107 @@ struct Facts<'a> {
     /// `a <= b` (or `<`) between two inputs: `a`'s top follows `b`'s and
     /// `b`'s bottom follows `a`'s. The `bool` marks strict `<`.
     order: Vec<(String, String, bool)>,
+    /// Facts of which at least one holds, from `need a or b` (or a failed
+    /// `a and b`): each is an expression and whether it holds.
+    either: Vec<Either>,
 }
+
+type Either = [(SpecExpr, bool); 2];
 
 impl Facts<'_> {
     /// Records what `expr` being `holds` implies.
     fn learn(&mut self, expr: &SpecExpr, holds: bool) {
+        self.note(expr, holds);
+        self.settle();
+    }
+
+    /// `expr` cannot wrap under these facts, so a condition on it says what it
+    /// says: `need x > 1000000 * 1000000` compares `x` with a wrapped number.
+    fn exact(&self, expr: &SpecExpr) -> bool {
+        range(expr, self, "").is_ok()
+    }
+
+    /// No input meets these facts: the code they describe never runs.
+    fn impossible(&self) -> bool {
+        self.bounds.iter().any(|(_, low, high)| low > high)
+            || self.exprs.iter().any(|(_, low, high)| low > high)
+    }
+
+    /// Uses the `either` facts: when one side cannot hold, the other does;
+    /// when both can, each input stays within what either side allows.
+    fn settle(&mut self) {
+        // Each pass settles a fact for good or narrows a bound; facts are few.
+        for _ in 0..=2 * self.either.len() {
+            let mut changed = false;
+            let mut index = 0;
+            while index < self.either.len() {
+                let mut rest = self.clone();
+                let [first, second] = rest.either.remove(index).map(|(expr, holds)| {
+                    let mut facts = rest.clone();
+                    facts.note(&expr, holds);
+                    facts
+                });
+                match (first.impossible(), second.impossible()) {
+                    (true, true) => {
+                        *self = first;
+                        return;
+                    }
+                    (true, false) => {
+                        *self = second;
+                        changed = true;
+                        continue;
+                    }
+                    (false, true) => {
+                        *self = first;
+                        changed = true;
+                        continue;
+                    }
+                    (false, false) => {
+                        for entry in &mut self.bounds {
+                            let side = |facts: &Facts| {
+                                facts
+                                    .bounds
+                                    .iter()
+                                    .find(|(p, _, _)| *p == entry.0)
+                                    .map(|e| (e.1, e.2))
+                            };
+                            let (Some(a), Some(b)) = (side(&first), side(&second)) else {
+                                continue;
+                            };
+                            let (low, high) = (a.0.min(b.0), a.1.max(b.1));
+                            if low > entry.1 || high < entry.2 {
+                                entry.1 = entry.1.max(low);
+                                entry.2 = entry.2.min(high);
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                index += 1;
+            }
+            if !changed {
+                return;
+            }
+            self.propagate();
+        }
+    }
+
+    /// Records `expr` being `holds`, leaving the `either` facts unsettled.
+    fn note(&mut self, expr: &SpecExpr, holds: bool) {
         let SpecExpr::Binary(op, left, right) = expr else {
             return;
         };
         match (op, holds) {
             (BinaryOp::And, true) | (BinaryOp::Or, false) => {
-                self.learn(left, holds);
-                self.learn(right, holds);
+                self.note(left, holds);
+                self.note(right, holds);
                 return;
             }
-            (BinaryOp::And, false) | (BinaryOp::Or, true) => return,
+            (BinaryOp::And, false) | (BinaryOp::Or, true) => {
+                self.either
+                    .push([((**left).clone(), holds), ((**right).clone(), holds)]);
+                return;
+            }
             _ => {}
         }
         let op = if holds {
@@ -1519,17 +1612,20 @@ impl Facts<'_> {
                 self.propagate();
             }
             (SpecExpr::Ident(name), number) => {
-                if let Some(n) = constant(number) {
+                if let Some(n) = self.exact(number).then(|| constant(number)).flatten() {
                     self.bound(name, op, n);
                 }
             }
             (number, SpecExpr::Ident(name)) => {
-                if let Some(n) = constant(number) {
+                if let Some(n) = self.exact(number).then(|| constant(number)).flatten() {
                     self.bound(name, flip(op), n);
                 }
             }
             (expr, number) => {
-                if let Some(n) = constant(number) {
+                if let Some(n) = (self.exact(expr) && self.exact(number))
+                    .then(|| constant(number))
+                    .flatten()
+                {
                     self.bound_expr(expr, op, n);
                 }
             }
@@ -1551,6 +1647,8 @@ impl Facts<'_> {
             BinaryOp::Lt => entry.2 = entry.2.min(number - 1),
             BinaryOp::Ge => entry.1 = entry.1.max(number),
             BinaryOp::Gt => entry.1 = entry.1.max(number + 1),
+            BinaryOp::Ne if number == entry.1 => entry.1 += 1,
+            BinaryOp::Ne if number == entry.2 => entry.2 -= 1,
             _ => {}
         }
     }
@@ -1605,6 +1703,9 @@ impl Facts<'_> {
                 entry.1 = entry.1.max(number);
                 entry.2 = entry.2.min(number);
             }
+            // Only an end of the range can be taken off.
+            BinaryOp::Ne if number == entry.1 => entry.1 += 1,
+            BinaryOp::Ne if number == entry.2 => entry.2 -= 1,
             _ => {}
         }
     }
@@ -2658,6 +2759,19 @@ fn flip(op: BinaryOp) -> BinaryOp {
 }
 
 fn range(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), String> {
+    let (low, high) = range_of(expr, facts, name)?;
+    // A condition on the whole expression, like `days - 3 <= 30` inside
+    // `min(days - 3, 30)`. Checked after its parts, which can still overflow.
+    Ok(facts
+        .exprs
+        .iter()
+        .find(|(known, _, _)| known == expr)
+        .map(|(_, l, h)| (low.max(*l), high.min(*h)))
+        .filter(|(l, h)| l <= h)
+        .unwrap_or((low, high)))
+}
+
+fn range_of(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), String> {
     let (min, max) = facts.limits;
     Ok(match expr {
         SpecExpr::Number(n) => (i128::from(*n), i128::from(*n)),
@@ -2682,22 +2796,21 @@ fn range(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), Str
             when_true.learn(condition, true);
             let mut when_false = facts.clone();
             when_false.learn(condition, false);
-            let (a_low, a_high) = range(then, &when_true, name)?;
-            let (b_low, b_high) = range(otherwise, &when_false, name)?;
-            (a_low.min(b_low), a_high.max(b_high))
+            // A branch no input reaches cannot go out of range.
+            match (when_true.impossible(), when_false.impossible()) {
+                (true, true) => return Ok((min, max)),
+                (true, false) => range(otherwise, &when_false, name)?,
+                (false, true) => range(then, &when_true, name)?,
+                (false, false) => {
+                    let (a_low, a_high) = range(then, &when_true, name)?;
+                    let (b_low, b_high) = range(otherwise, &when_false, name)?;
+                    (a_low.min(b_low), a_high.max(b_high))
+                }
+            }
         }
         SpecExpr::Binary(op, left, right) => {
             let (l_low, l_high) = range(left, facts, name)?;
             let (r_low, r_high) = range(right, facts, name)?;
-            let known = |(low, high): (i128, i128), side: &SpecExpr| {
-                facts
-                    .exprs
-                    .iter()
-                    .find(|(expr, _, _)| expr == side)
-                    .map_or((low, high), |(_, l, h)| (low.max(*l), high.min(*h)))
-            };
-            let (l_low, l_high) = known((l_low, l_high), left);
-            let (r_low, r_high) = known((r_low, r_high), right);
             let sides = [
                 (left.as_ref(), l_low, l_high),
                 (right.as_ref(), r_low, r_high),
@@ -3348,6 +3461,65 @@ mod tests {
 
     /// #265: a range error names the expression, how far it goes, each
     /// side's range, and which `need` lines to change.
+    #[test]
+    fn ranges_use_or_needs_and_bounded_expressions() {
+        let pass = |src: &str| {
+            if let Err(error) = crate::parse_module(src) {
+                panic!("{error}\n{src}");
+            }
+        };
+        let fail = |src: &str, text: &str| {
+            let error = crate::parse_module(src).unwrap_err();
+            assert!(error.contains(text), "{error}\n{src}");
+        };
+        let coupon = "c(subtotal, kind, value)\n  need subtotal <= 10000000\n  need kind <= 2\n  need value <= 10000000\n  need kind is not 2 or (value >= 1 and value <= 90)\n";
+        // Failed `kind is 0` and `kind is 1` leave `kind` 2, so `value` is at most 90.
+        pass(&format!(
+            "{coupon}  kind is 0 -> subtotal\n  kind is 1 and subtotal < 10000 -> subtotal\n  kind is 1 -> subtotal\n  else -> subtotal - min(subtotal * value / 100, 20000)\n"
+        ));
+        pass(&format!(
+            "{coupon}  kind is 2 -> subtotal - min(subtotal * value / 100, 20000)\n  else -> subtotal\n"
+        ));
+        // `kind` may still be 1 here, and then `value` is not bounded.
+        fail(
+            &format!("{coupon}  kind is 0 -> subtotal\n  else -> subtotal * value / 100\n"),
+            "`subtotal * value` can reach 100000000000000",
+        );
+        // Both sides possible: `x` is at most 1000 either way.
+        pass(
+            "f(k, x)\n  need (k is 1 and x <= 1000) or (k is 2 and x <= 50)\n  always -> x * 4000000\n",
+        );
+        fail(
+            "f(k, x)\n  need (k is 1 and x <= 1000) or k is 2\n  always -> x * 4000000\n",
+            "may go outside",
+        );
+        // A bound on a whole expression bounds that expression.
+        pass(
+            "l(amount, days)\n  need amount <= 10000000\n  need days <= 3650\n  days <= 3 -> 0\n  else -> amount * min(days - 3, 30) / 100\n",
+        );
+        // A wrapped constant or expression says nothing exact.
+        fail(
+            "f(x)\n  need x > 1000000 * 1000000\n  x > 2000000000 -> x * 3\n  else -> 0\n",
+            "may go outside",
+        );
+        fail(
+            "f(x)\n  need x * 2 >= 2147483648 * 2\n  x >= 2147483648 -> x * 2\n  else -> 0\n",
+            "may go outside",
+        );
+        fail(
+            "f(x, d)\n  need d <= 0\n  need d is not 0\n  always -> x / d\n",
+            "no input meets every `need` line",
+        );
+        // `is not` takes off an end of the range only.
+        pass(
+            "g(k, x)\n  need k <= 1\n  need x <= 1000 or k is not 1\n  k is 0 -> 0\n  else -> x * 4000000\n",
+        );
+        fail(
+            "g(k, x)\n  need k <= 2\n  need x <= 1000 or k is not 1\n  k is 0 -> 0\n  else -> x * 4000000\n",
+            "may go outside",
+        );
+    }
+
     #[test]
     fn range_error_names_the_expression_and_its_reach() {
         let error = crate::parse_module(
