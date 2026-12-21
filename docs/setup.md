@@ -31,11 +31,11 @@ Windows, and macOS before creating the release assets.
 A `v*` tag also publishes the CLI to npm (`npm install -g tenet-lang`, then
 `tenet`; `synthetix-cli` is published alongside during 7.x) and the extension to Open VSX. npm uses trusted
 publishing: each of `tenet-lang`, `synthetix-cli` and `synthetix-cli-<platform>` (Windows: `@lee090626/synthetix-cli-win32-x64`) names this
-repository and `release.yml` as its trusted publisher on npmjs.com, so no npm
-token is stored. The release workflow does not publish to the VSCode
+repository (`lee090626/Tenet`) and `release.yml` as its trusted publisher on npmjs.com, with
+"Allow npm publish" checked, so no npm token is stored. The release workflow does not publish to the VSCode
 Marketplace: upload the release's `.vsix` at marketplace.visualstudio.com/manage.
 Open VSX publishes every tag through its trusted publisher (`synthetix-lang` namespace, this
-repository, `release.yml`); its first version needs the `OVSX_PAT` secret. The npm version comes from the tag
+repository `lee090626/Tenet`, `release.yml`); its first version needs the `OVSX_PAT` secret. The npm version comes from the tag
 (`v0.15.0` → `0.15.0`); the extension version comes from its `package.json`.
 
 To use the VSCode play button, build the CLI first, then package and install
