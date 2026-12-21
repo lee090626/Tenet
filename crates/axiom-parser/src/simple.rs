@@ -1444,6 +1444,7 @@ pub fn check_ranges(
             .collect(),
         exprs: Vec::new(),
         order: Vec::new(),
+        decimals: contract.decimals > 0,
     };
     for requirement in &contract.requires {
         facts.learn(requirement, true);
@@ -1467,6 +1468,8 @@ pub fn check_ranges(
 #[derive(Clone)]
 struct Facts<'a> {
     limits: (i128, i128),
+    /// `with N decimals`: such a rule cannot also have `with big numbers` yet.
+    decimals: bool,
     /// Borrowed: a project's every earlier rule, so copying it for each rule
     /// (and each `if` branch) would cost the square of the rule count.
     calls: &'a [(String, i128, i128)],
@@ -2656,13 +2659,6 @@ fn flip(op: BinaryOp) -> BinaryOp {
 
 fn range(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), String> {
     let (min, max) = facts.limits;
-    let fits = |low: i128, high: i128, op: &str| {
-        if low < min || high > max {
-            Err(out_of_range(name, op, expr, facts))
-        } else {
-            Ok((low, high))
-        }
-    };
     Ok(match expr {
         SpecExpr::Number(n) => (i128::from(*n), i128::from(*n)),
         SpecExpr::Ident(ident) => facts
@@ -2702,23 +2698,33 @@ fn range(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), Str
             };
             let (l_low, l_high) = known((l_low, l_high), left);
             let (r_low, r_high) = known((r_low, r_high), right);
+            let sides = [
+                (left.as_ref(), l_low, l_high),
+                (right.as_ref(), r_low, r_high),
+            ];
+            let fits = |low: i128, high: i128, op: &str| {
+                if low < min || high > max {
+                    Err(out_of_range(name, op, expr, facts, (low, high), &sides))
+                } else {
+                    Ok((low, high))
+                }
+            };
             match op {
                 BinaryOp::AddWrap => fits(l_low + r_low, l_high + r_high, "+")?,
                 BinaryOp::SubWrap => fits(l_low - r_high, l_high - r_low, "-")?,
                 BinaryOp::MulWrap => {
-                    // Bounds stay within ±2^64, so products fit in i128.
+                    // Bounds stay within ±2^64, but two such numbers can
+                    // multiply past i128; saturating keeps the order of the
+                    // corners, and any saturated one is out of range.
                     let corners = [
-                        l_low * r_low,
-                        l_low * r_high,
-                        l_high * r_low,
-                        l_high * r_high,
+                        l_low.saturating_mul(r_low),
+                        l_low.saturating_mul(r_high),
+                        l_high.saturating_mul(r_low),
+                        l_high.saturating_mul(r_high),
                     ];
                     let low = corners.iter().min().copied().unwrap_or_default();
                     let high = corners.iter().max().copied().unwrap_or_default();
-                    if low < min || high > max {
-                        return Err(out_of_range(name, "*", expr, facts));
-                    }
-                    (low, high)
+                    fits(low, high, "*")?
                 }
                 BinaryOp::Div | BinaryOp::Rem if min < 0 && (r_low > 0 || r_high < 0) => {
                     if *op == BinaryOp::Rem {
@@ -2757,12 +2763,74 @@ fn range(expr: &SpecExpr, facts: &Facts, name: &str) -> Result<(i128, i128), Str
     })
 }
 
-fn out_of_range(name: &str, op: &str, expr: &SpecExpr, facts: &Facts) -> String {
+/// The range error for `expr`, which can reach `reach`: names the expression,
+/// how far it goes, each side's range, and which `need` lines to change.
+fn out_of_range(
+    name: &str,
+    op: &str,
+    expr: &SpecExpr,
+    facts: &Facts,
+    reach: (i128, i128),
+    sides: &[(&SpecExpr, i128, i128); 2],
+) -> String {
     let (min, max) = facts.limits;
+    let value = match if reach.1 > max { reach.1 } else { reach.0 } {
+        // A product that saturated in `range`.
+        i128::MAX => format!("more than {}", i128::MAX),
+        i128::MIN => format!("less than {}", i128::MIN),
+        value => value.to_string(),
+    };
+    // An expression of numbers alone would print as the value it reaches.
+    let text = constant(expr)
+        .is_none()
+        .then(|| source_text(expr))
+        .flatten();
+    let detail = match text {
+        Some(text) => {
+            let mut ranges: Vec<String> = Vec::new();
+            for (side, low, high) in sides {
+                if constant(side).is_some() {
+                    continue;
+                }
+                if let Some(text) = source_text(side) {
+                    let range = format!("`{text}` is {low} to {high}");
+                    // `s * s` would name `s` twice.
+                    if !ranges.contains(&range) {
+                        ranges.push(range);
+                    }
+                }
+            }
+            let ranges = if ranges.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", ranges.join(", "))
+            };
+            format!(": `{text}` can reach {value}{ranges}")
+        }
+        None => format!(": it can reach {value}"),
+    };
+    // Only a side that reaches a number limit has an input left open: in
+    // `min(days, 30) * fee` the `min` already bounds `days`.
     let mut open = Vec::new();
-    unbounded_inputs(expr, facts, &mut open);
+    for (side, low, high) in sides {
+        let at_limit = *high == max || (min < 0 && *low == min);
+        unbounded_inputs(side, facts, at_limit, &mut open);
+    }
     let hint = if open.is_empty() {
-        "add `need name <= limit` lines for its inputs".to_string()
+        let mut inputs = Vec::new();
+        bounded_inputs(expr, facts, &mut inputs);
+        let lower = if inputs.is_empty() {
+            "change the numbers in it".to_string()
+        } else {
+            let names: Vec<String> = inputs.iter().map(|input| format!("`{input}`")).collect();
+            format!("lower the `need` limits on {}", names.join(" or "))
+        };
+        // 64-bit rules already use `with big numbers`, and decimals cannot.
+        if max > i128::from(u32::MAX) || facts.decimals {
+            lower
+        } else {
+            format!("{lower}, or add `with big numbers`")
+        }
     } else {
         let lines: Vec<String> = open
             .iter()
@@ -2770,11 +2838,103 @@ fn out_of_range(name: &str, op: &str, expr: &SpecExpr, facts: &Facts) -> String 
             .collect();
         format!("add {}", lines.join(", "))
     };
-    format!("{name}: `{op}` may go outside {min} to {max}; {hint}")
+    format!("{name}: `{op}` may go outside {min} to {max}{detail}; {hint}")
+}
+
+/// `expr` written back as rule text, when it is plain arithmetic on names,
+/// numbers and calls.
+fn source_text(expr: &SpecExpr) -> Option<String> {
+    // 1 for `+ -`, 2 for `* / mod`, 3 for anything that needs no brackets.
+    let precedence = |side: &SpecExpr| match side {
+        _ if constant(side).is_some() => 3,
+        SpecExpr::Binary(BinaryOp::AddWrap | BinaryOp::SubWrap | BinaryOp::SubChecked, ..) => 1,
+        SpecExpr::Binary(..) => 2,
+        _ => 3,
+    };
+    // A left side binds as tight as its operator; a right side must bind tighter.
+    let operand = |side: &SpecExpr, tightest_bare: u8| {
+        let text = source_text(side)?;
+        Some(if precedence(side) < tightest_bare {
+            format!("({text})")
+        } else {
+            text
+        })
+    };
+    match expr {
+        SpecExpr::Ident(ident) => Some(ident.clone()),
+        SpecExpr::Field(base, field) => Some(format!("{}.{field}", source_text(base)?)),
+        _ if constant(expr).is_some() => constant(expr).map(|n| n.to_string()),
+        SpecExpr::Call(callee, args) => {
+            let args: Option<Vec<String>> = args.iter().map(source_text).collect();
+            Some(format!("{callee}({})", args?.join(", ")))
+        }
+        // `min(a, b)` and `max(a, b)` are written as `if a <= b { a } else { b }`
+        // and `if a >= b { a } else { b }`.
+        SpecExpr::If(condition, then, otherwise) => {
+            let SpecExpr::Binary(op @ (BinaryOp::Le | BinaryOp::Ge), a, b) = condition.as_ref()
+            else {
+                return None;
+            };
+            if a != then || b != otherwise {
+                return None;
+            }
+            let callee = if *op == BinaryOp::Le { "min" } else { "max" };
+            Some(format!(
+                "{callee}({}, {})",
+                source_text(a)?,
+                source_text(b)?
+            ))
+        }
+        SpecExpr::Binary(op, left, right) => {
+            let symbol = match op {
+                BinaryOp::AddWrap => "+",
+                BinaryOp::SubWrap | BinaryOp::SubChecked => "-",
+                BinaryOp::MulWrap => "*",
+                BinaryOp::Div => "/",
+                BinaryOp::Rem => "mod",
+                _ => return None,
+            };
+            let own = precedence(expr);
+            Some(format!(
+                "{} {symbol} {}",
+                operand(left, own)?,
+                operand(right, own + 1)?
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// Inputs in `expr` that `need` lines keep inside the number limits.
+fn bounded_inputs(expr: &SpecExpr, facts: &Facts, out: &mut Vec<String>) {
+    match expr {
+        SpecExpr::Ident(ident) => {
+            let (min, max) = facts.limits;
+            let input = facts.bounds.iter().any(|(param, low, high)| {
+                param == ident && (*high < max || (min < 0 && *low > min))
+            });
+            if input && ident != "result" && !out.contains(ident) {
+                out.push(ident.clone());
+            }
+        }
+        SpecExpr::Binary(_, left, right) => {
+            bounded_inputs(left, facts, out);
+            bounded_inputs(right, facts, out);
+        }
+        SpecExpr::Call(_, args) => args.iter().for_each(|arg| bounded_inputs(arg, facts, out)),
+        SpecExpr::If(condition, then, otherwise) => {
+            bounded_inputs(condition, facts, out);
+            bounded_inputs(then, facts, out);
+            bounded_inputs(otherwise, facts, out);
+        }
+        _ => {}
+    }
 }
 
 /// Inputs in `expr` that no `need` line keeps away from the number limits.
-fn unbounded_inputs(expr: &SpecExpr, facts: &Facts, out: &mut Vec<String>) {
+/// Looks inside an `if` only when `through_if`: an `if` whose side stays
+/// below the limits is bounded by its conditions, as in `min(days, 30)`.
+fn unbounded_inputs(expr: &SpecExpr, facts: &Facts, through_if: bool, out: &mut Vec<String>) {
     match expr {
         SpecExpr::Ident(ident) => {
             let open = facts.bounds.iter().any(|(param, low, high)| {
@@ -2786,16 +2946,16 @@ fn unbounded_inputs(expr: &SpecExpr, facts: &Facts, out: &mut Vec<String>) {
             }
         }
         SpecExpr::Binary(_, left, right) => {
-            unbounded_inputs(left, facts, out);
-            unbounded_inputs(right, facts, out);
+            unbounded_inputs(left, facts, through_if, out);
+            unbounded_inputs(right, facts, through_if, out);
         }
         SpecExpr::Call(_, args) => args
             .iter()
-            .for_each(|arg| unbounded_inputs(arg, facts, out)),
-        SpecExpr::If(condition, then, otherwise) => {
-            unbounded_inputs(condition, facts, out);
-            unbounded_inputs(then, facts, out);
-            unbounded_inputs(otherwise, facts, out);
+            .for_each(|arg| unbounded_inputs(arg, facts, through_if, out)),
+        SpecExpr::If(condition, then, otherwise) if through_if => {
+            unbounded_inputs(condition, facts, through_if, out);
+            unbounded_inputs(then, facts, through_if, out);
+            unbounded_inputs(otherwise, facts, through_if, out);
         }
         _ => {}
     }
@@ -3183,6 +3343,67 @@ mod tests {
             translate("f(input)\n  always -> 1\n")
                 .unwrap_err()
                 .contains("reserved")
+        );
+    }
+
+    /// #265: a range error names the expression, how far it goes, each
+    /// side's range, and which `need` lines to change.
+    #[test]
+    fn range_error_names_the_expression_and_its_reach() {
+        let error = crate::parse_module(
+            "c(subtotal, value)\n  need subtotal <= 10000000\n  need value <= 10000000\n  always -> subtotal - min(subtotal * value / 100, 20000)\n",
+        )
+        .unwrap_err();
+        assert!(
+            error.contains(
+                "c: `*` may go outside 0 to 4294967295: `subtotal * value` can reach 100000000000000 (`subtotal` is 0 to 10000000, `value` is 0 to 10000000); lower the `need` limits on `subtotal` or `value`, or add `with big numbers`"
+            ),
+            "{error}"
+        );
+        let error =
+            crate::parse_module("f(a, b)\n  need b <= 3\n  always -> (a + 1) * b\n").unwrap_err();
+        assert!(
+            error.contains("`+` may go outside 0 to 4294967295: `a + 1` can reach 4294967296 (`a` is 0 to 4294967295); add `need a <= limit`"),
+            "{error}"
+        );
+        // `min` already bounds `days`, so only `fee`'s limit is worth lowering.
+        let error = crate::parse_module(
+            "l(fee, days)\n  need fee <= 100000\n  always -> min(days, 30) * fee * 3000\n",
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("`min(days, 30) * fee * 3000` can reach 9000000000 (`min(days, 30) * fee` is 0 to 3000000); lower the `need` limits on `fee`, or add `with big numbers`"),
+            "{error}"
+        );
+        // Two 64-bit numbers multiply past i128; this is refused, not a panic.
+        let error = crate::parse_module(
+            "f(a)\n  always -> a + 18446744073709551615 * 18446744073709551615\n",
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("`18446744073709551615 * 18446744073709551615` can reach more than"),
+            "{error}"
+        );
+        // A divided input still needs a limit, though its side stays below the limit.
+        let error = crate::parse_module("f(x)\n  always -> x / 100 * 500\n").unwrap_err();
+        assert!(error.contains("; add `need x <= limit`"), "{error}");
+        // Decimal rules cannot use `with big numbers` yet, so it is not offered.
+        let error = crate::parse_module(
+            "f(price, qty) with 2 decimals\n  need price <= 100000\n  need qty <= 100000\n  always -> price * qty\n",
+        )
+        .unwrap_err();
+        assert!(!error.contains("with big numbers"), "{error}");
+        assert!(
+            error.contains("lower the `need` limits on `price` or `qty`"),
+            "{error}"
+        );
+        let error = crate::parse_module(
+            "f(a) can be negative\n  need a >= 0 - 2000000000\n  need a <= 10\n  always -> a * 2\n",
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("`a * 2` can reach -4000000000 (`a` is -2000000000 to 10)"),
+            "{error}"
         );
     }
 
