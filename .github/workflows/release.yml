@@ -100,13 +100,15 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
+          key: ${{ matrix.target }}-${{ github.event.repository.name }}
           # Tags read main's copy; a tag's own copy is never read again.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The vendored Z3 build gets its own cache. rust-cache's key changes with
       # any Cargo.toml edit, and on a partial match it deletes target files over
       # a week old, so Z3 was rebuilt from source (15-20 min on Windows).
       # Restored after rust-cache so that cleanup cannot reach it.
+      # Both cache keys carry the repository name: the Z3 CMake build records
+      # its absolute path, which a repository rename changes.
       - name: Restore Z3 build
         id: z3_cache
         uses: actions/cache/restore@v4
@@ -115,8 +117,8 @@ jobs:
             target/${{ matrix.target }}/release/build/z3-*
             target/${{ matrix.target }}/release/.fingerprint/z3-*
             target/${{ matrix.target }}/release/deps/*z3*
-          key: z3-${{ matrix.target }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: z3-${{ matrix.target }}-${{ env.RELEASE_RUST }}-
+          key: z3-${{ matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: z3-${{ matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-
       - name: Build release CLI
         id: build_cli
         run: |
@@ -129,7 +131,7 @@ jobs:
             target/${{ matrix.target }}/release/build/z3-*
             target/${{ matrix.target }}/release/.fingerprint/z3-*
             target/${{ matrix.target }}/release/deps/*z3*
-          key: z3-${{ matrix.target }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
+          key: z3-${{ matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
       - name: Smoke test native release CLI
         id: smoke_cli
         shell: bash
