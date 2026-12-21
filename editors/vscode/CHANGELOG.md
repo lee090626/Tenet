@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0.0 - 2026-12-21
+
+The extension is now Tenet throughout. Commands are `tenet.run` and `tenet.dev` (update keybindings that used `synthetix.run` or `synthetix.dev`); settings are `tenet.cliPath` and `tenet.runInput`, and the old `synthetix.axiomPath` and `synthetix.runInput` are still read when the new ones are not set. The bundled CLI is `tenet`, and the extension finds `tenet.toml` (or `synthetix.toml`). The extension ID is unchanged, so it updates in place; see the main changelog for details.
+
 ## 6.2.0 - 2026-12-21
 
 The extension has an icon, and its page was rewritten for users: what it does, how to start, its settings and links (#268). The language tools now accept more rules that cannot overflow (`or` in `need` lines, `is not`, `min` limits) and explain range errors from `round` and `up`; see the main changelog for details.
