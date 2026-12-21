@@ -580,7 +580,7 @@ state: {"item":2,"price":42}
 | --- | --- |
 | `the last line must be else -> value` | Add a final `else -> value` line for when no line above matches |
 | `` `->` needs a condition, `else`, or `always` before it `` | Write `else -> value` after other `->` lines, or `always -> value` for a rule with one answer |
-| `may go outside 0 to 4294967295` | Add the `need` lines the error names |
+| `may go outside 0 to 4294967295` | The error names the expression, the value it can reach and the range of each side. Add the `need` lines it names, lower the limits it names, or add `with big numbers` |
 | `may divide by 0` | Add `need divisor >= 1` |
 | `is not defined for inputs [...]` | A `-` can go below 0 for those inputs; add a `need` line or a condition |
 | `is a reserved word` | Rename the input |
