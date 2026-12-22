@@ -96,7 +96,7 @@ types, text answers and multi-file modules. See [writing specs](docs/writing-spe
 
 | Part | Status | How |
 |---|---|---|
-| The rule's answer for every allowed input | **Proven** | Z3, bit-vector semantics ([semantics](docs/semantics.md)) |
+| The rule's answer for every allowed input | **Proven** | Z3, bit-vector semantics ([reference evaluator](crates/axiom-verify/src/reference.rs)) |
 | No overflow; contradictory `need` lines are reported | **Proven** | Z3 |
 | `promise` lines; list, loop and recursion facts | **Proven** | Z3 plus Lean 4 lemmas |
 | Generated JS, Python, Rust, Go and WASM equal the proven expression | **Tested** | Differential tests: example rules run at their `need` boundaries through AMI, WASM, JS and Python and must agree; Rust and Go output is compiled and spot-checked |
@@ -168,7 +168,7 @@ crates/
 proofs/lean/         Lean 4 lemmas for lists, loops, settlement
 editors/vscode/      .ax syntax and commands
 benchmarks/          agent experiment
-docs/                language guide, semantics, design notes, premortem
+docs/                language guide, limitations, setup, error handling
 ```
 
 Crate dependency direction is enforced by [a test](crates/axiom-cli/tests/crate_boundaries.rs).
@@ -215,9 +215,6 @@ the users, the tool as the thing under test.
   emitters are tested, and the verifier itself is trusted. A verifier bug that
   treated some signed comparisons as unsigned (fixed in 6.0.4) showed why the
   table above matters.
-- **Write the failure down first.** [docs/premortem-2027-12.md](docs/premortem-2027-12.md)
-  lists how this project could fail, each with a leading indicator. The
-  experiment above came from it.
 
 ## License
 

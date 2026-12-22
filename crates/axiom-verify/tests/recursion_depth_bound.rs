@@ -13,9 +13,9 @@ fn sum_to(limit: u32) -> String {
 }
 
 #[test]
-fn bound_allows_exactly_the_documented_depth() {
+fn bound_allows_exactly_sixteen_edges() {
     let bound = MAX_VERIFIED_RECURSION_DEPTH;
-    assert_eq!(bound, 16, "docs/semantics.md says 16 edges");
+    assert_eq!(bound, 16);
 
     let inside = parse(&sum_to(bound)).unwrap();
     assert_eq!(check_contract(&inside).unwrap(), ContractCheck::Valid);

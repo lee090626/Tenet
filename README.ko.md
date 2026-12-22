@@ -93,7 +93,7 @@ per_person(10001, 0); // throws RangeError: per_person: input violates a require
 
 | 부분 | 상태 | 방법 |
 |---|---|---|
-| 허용된 모든 입력에서 규칙의 답 | **증명** | Z3, 비트벡터 의미론 ([semantics](docs/semantics.md)) |
+| 허용된 모든 입력에서 규칙의 답 | **증명** | Z3, 비트벡터 의미론 ([참조 평가기](crates/axiom-verify/src/reference.rs)) |
 | 넘침 없음, 서로 모순인 `need` 줄 보고 | **증명** | Z3 |
 | `promise` 줄, 리스트·반복·재귀에 대한 사실 | **증명** | Z3와 Lean 4 보조정리 |
 | 생성된 JS, Python, Rust, Go, WASM이 증명된 식과 같음 | **테스트** | 차등 테스트: 예시 규칙을 `need` 경계값에서 AMI, WASM, JS, Python으로 돌려 결과가 같아야 함. Rust와 Go 출력은 컴파일하고 일부만 확인 |
@@ -162,7 +162,7 @@ crates/
 proofs/lean/         리스트, 반복, 정산에 대한 Lean 4 보조정리
 editors/vscode/      .ax 문법과 명령
 benchmarks/          에이전트 실험
-docs/                언어 안내, 의미론, 설계 노트, premortem
+docs/                언어 안내, 제한 사항, 설치, 오류 처리
 ```
 
 크레이트 의존 방향은 [테스트](crates/axiom-cli/tests/crate_boundaries.rs)가 강제합니다.
@@ -206,9 +206,6 @@ Tenet은 AI 코딩 에이전트(Claude Code)가 구현을 함께 맡는 방식�
 - **무엇이 증명인지 정확히 말해야 한다.** 증명은 식을 덮고, 출력기는 테스트되며,
   검증기 자체는 신뢰합니다. 일부 부호 있는 비교를 부호 없는 비교로 다룬 검증기
   버그(6.0.4에서 수정)가 위 표가 왜 중요한지 보여줬습니다.
-- **실패를 먼저 적어라.** [docs/premortem-2027-12.md](docs/premortem-2027-12.md)에
-  이 프로젝트가 실패할 수 있는 방식과 각각의 선행 지표를 적었습니다. 위 실험도
-  거기서 나왔습니다.
 
 ## 라이선스
 

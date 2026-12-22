@@ -1,8 +1,8 @@
 # Support scope and known limitations
 
 This page describes what the current Tenet release supports and what it
-does not. The detailed rules are in [semantics.md](semantics.md) and
-[application-boundary.md](application-boundary.md).
+does not. The language itself is described in
+[writing-specs.md](writing-specs.md).
 
 ## Supported
 
