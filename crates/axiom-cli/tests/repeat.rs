@@ -119,3 +119,31 @@ fn axiom_run_repeats_the_step() {
         "{stdout}"
     );
 }
+
+/// 3.00 repetitions would run 300 steps, so the build and `tenet run` refuse
+/// the rule instead of giving a wrong answer.
+#[test]
+fn decimals_are_refused_everywhere() {
+    let source = "save(start, months) with 2 decimals\n  need start <= 1000\n  need months <= 12\n  start -> start\n  repeat months\n  value <= 10000 -> value + 1\n  else -> value\n  promise answer <= 10001\n";
+    let dir = temp_project(
+        "repeat-decimals",
+        &[
+            ("rules.ax", source),
+            ("tenet.toml", "[project]\nentry = \"rules.ax\"\n"),
+        ],
+    );
+    for args in [
+        vec!["run", "rules.ax", "--", "150", "3"],
+        vec!["build", "--emit", "js"],
+        vec!["build", "--emit", "rust"],
+        vec!["build", "--emit", "python"],
+        vec!["build", "--emit", "go"],
+    ] {
+        let (ok, stdout, stderr) = axiom_output(&dir, &args);
+        assert!(!ok, "{args:?}: {stdout}");
+        assert!(
+            stderr.contains("a `repeat` rule cannot have decimals yet"),
+            "{args:?}: {stdout}{stderr}"
+        );
+    }
+}

@@ -156,6 +156,15 @@ fn split(block: &[String], first_line: usize) -> Result<(String, Vec<String>, Re
             "`value` is the answer so far in a `repeat` rule; give the input another name",
         ));
     }
+    // Decimals scale every number, so 3.00 steps would run 300 times. The text
+    // after the mark is a hidden `need`, which may name an input `decimal`.
+    let declared = suffix.split(crate::types::NEED_MARK).next();
+    if declared.is_some_and(|s| s.contains("decimal")) {
+        return Err(error(
+            first_line,
+            "a `repeat` rule cannot have decimals yet: write amounts in the smallest unit, like cents",
+        ));
+    }
     let suffix = suffix.trim();
     let suffix = if suffix.is_empty() {
         String::new()
@@ -315,6 +324,27 @@ mod tests {
                 .unwrap_err()
                 .contains("needs a `promise`")
         );
+    }
+
+    #[test]
+    fn a_repeat_rule_cannot_have_decimals() {
+        for suffix in [
+            "with 2 decimals",
+            "with 1 decimal",
+            "can be negative with 2 decimals",
+        ] {
+            let source = SAVINGS.replace("years)\n", &format!("years) {suffix}\n"));
+            let error = parse_module(&source).unwrap_err();
+            assert!(
+                error.contains("line 1: a `repeat` rule cannot have decimals yet"),
+                "{suffix}: {error}"
+            );
+        }
+        // An input's own name is not a `with N decimals`.
+        let named = SAVINGS
+            .replace("years)\n", "years, decimal: Size)\n")
+            .replace("savings(", "type Size = small | large\n\nsavings(");
+        parse_module(&named).unwrap();
     }
 
     #[test]

@@ -382,6 +382,16 @@ mod tests {
     }
 
     #[test]
+    fn a_rule_that_calls_itself_cannot_have_decimals() {
+        let source = TRIANGLE.replace("triangle(n)\n", "triangle(n) with 2 decimals\n");
+        assert!(
+            parse_module(&source)
+                .unwrap_err()
+                .contains("does not take `with 2 decimals` yet")
+        );
+    }
+
+    #[test]
     fn lines_about_the_input_are_limits_only() {
         let lower = TRIANGLE.replace("  need n <= 1000\n", "  need n <= 1000\n  need n >= 3\n");
         assert!(
