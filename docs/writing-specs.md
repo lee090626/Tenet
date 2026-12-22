@@ -663,7 +663,9 @@ rules.ax: line 7: example fee(49999) is 0, but the rule answers 3000
 ```
 
 An example of a rule that repeats or calls itself may take at most 1,000,000
-steps. Only the inputs you write are checked; a `promise` line is what holds for
+steps. A rule over a fixed list (`prices[3]`) that answers a list cannot have
+examples yet, and a rule over lists of any length that answers a choice takes
+the choice's place, from 0. Only the inputs you write are checked; a `promise` line is what holds for
 every input. `tenet run` skips examples, so you can use it to find the right
 answer.
 
@@ -754,6 +756,10 @@ tenet check      # rules are valid and proven
 tenet dev        # live app; edits to .ax files rebuild it
 tenet build      # static output in dist/
 ```
+
+When you change a rule that is already in use, add an `example` line for each
+answer you were told, and run [`tenet diff`](#checking-a-change-to-a-rule)
+against the old version to see that nothing else moved.
 
 Use `tenet run file.ax -- <inputs>` to try a single rule, and
 `tenet run . --action "Label"` to press one button of a project (see Effects).
