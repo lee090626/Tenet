@@ -211,7 +211,9 @@ promise must hold for the start and survive one step from any `value` that
 meets every promise; Tenet proves those two, and then it holds after any
 number of steps (`loop_inv` in `proofs/lean/Repeat.lean`). The promises are
 also what keeps the step's numbers in range, so bound `value` from above.
-`repeat` does not work with lists yet.
+`repeat` does not work with lists yet, and a `repeat` rule cannot have decimals:
+`with 2 decimals` would make the step count a decimal too. Write amounts in the
+smallest unit instead (15000 cents for 150.00); the count stays a plain number.
 
 ### A rule that calls itself
 
@@ -260,6 +262,8 @@ vat(price) with 2 decimals
 are moved to its places and the answer back, rounding down when places are
 dropped (`0.135` into 2 places is `0.13`). A rule can be both:
 `drift(price) can be negative with 2 decimals`; then `*` and `/` round toward 0.
+A rule with `repeat`, a rule that calls itself and a rule over a list of any
+length cannot have decimals yet.
 
 ### Text answers
 
@@ -585,6 +589,7 @@ state: {"item":2,"price":42}
 | `may divide by 0` | Add `need divisor >= 1` |
 | `is not defined for inputs [...]` | A `-` can go below 0 for those inputs; add a `need` line or a condition |
 | `is a reserved word` | Rename the input |
+| `` a `repeat` rule cannot have decimals yet `` | Drop `with N decimals` and write amounts in the smallest unit, like cents |
 | `has N decimal places but ...` | A button, or a rule from another file, needs the same `with N decimals` |
 | `use is to compare` | Write `x is 1` / `x is not 1` instead of `=` / `!=` |
 | `call-site precondition ... is not established` | The values passed to another rule may break its `need` lines; add `need` lines or a condition |

@@ -1111,6 +1111,14 @@ mod tests {
     }
 
     #[test]
+    fn a_list_of_any_length_cannot_have_decimals() {
+        let e = error(
+            "total(p[n]) with 2 decimals\n  need n <= 5\n  need p <= 10\n  always -> sum(p)\n",
+        );
+        assert!(e.contains("cannot have decimals yet"), "{e}");
+    }
+
+    #[test]
     fn a_second_length_limit_is_an_error() {
         parse_module(
             "cart(prices[n])\n  need n <= 3\n  need prices <= 100\n  always -> sum(prices)\n",
