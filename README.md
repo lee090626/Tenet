@@ -11,7 +11,7 @@ library for JS/TS, Rust, Python or Go, or as WebAssembly.
 You write *what* must hold. `tenet` checks the rule, searches for an
 implementation, proves it with the Z3 SMT solver, and generates the code.
 
-**Status: stable (7.0.0).** The tool works end to end and is released for
+**Status: stable (7.1.0).** The tool works end to end and is released for
 Linux, Windows and macOS. New language features are on hold while I test where
 proven rules pay off; see [the experiment](#an-experiment-do-coding-agents-need-this)
 and [What I learned](#what-i-learned).
@@ -106,8 +106,10 @@ types, text answers and multi-file modules. See [writing specs](docs/writing-spe
 | Page effects (host calls) | **Unverified** | Marked `UNVERIFIED` in every build report |
 
 The proof says the code does what **the rule** says. Whether the rule says what
-you meant is for you to read; `tenet analyze` reports rules whose answer is not
-unique.
+you meant is for you to check. Two things help: an `example fee(50000) is 0`
+line fails the build when the rule answers something else, and `tenet diff
+old.ax new.ax` shows an input whose answer a change moved, or proves that none
+did.
 
 ---
 
@@ -128,8 +130,12 @@ did not make the errors Tenet prevents (both JS agents noticed the 2⁵³ trap
 and used `BigInt`). The `.ax` route took 1.4–3× the time. Agents learned the
 language from the docs alone and had every rule verified within two minutes.
 
-What this does not measure: ambiguous or wrong specs, regressions when rules
-change, and the cost of human review. If formal rules pay off, it is there.
+A later round asked the same models to change eight working rules that use one
+another, twice per condition. All eight runs were correct again, with no
+regressions either way, and `.ax` took 1.5–3× the time.
+
+What this does not measure: ambiguous or wrong specs, large codebases, and the
+cost of human review. If formal rules pay off, it is there.
 
 ---
 
