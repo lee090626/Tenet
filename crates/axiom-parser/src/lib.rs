@@ -1,6 +1,7 @@
 //! Axiom Contract DSL Parser
 
 pub mod ast;
+mod examples;
 pub mod lexer;
 mod lists;
 pub mod parser;
@@ -9,6 +10,7 @@ mod repeat;
 pub mod simple;
 pub mod typed;
 mod types;
+pub use examples::{Example, examples, split_items};
 pub use types::{value_ident, value_text};
 
 pub use ast::*;
@@ -97,6 +99,8 @@ pub(crate) fn parse_module_known(
     input: &str,
     known: &[AnswerRange],
 ) -> Result<(Module, Vec<AnswerRange>), String> {
+    // Before every expansion: none of them may see an `example` line.
+    let input = &*examples::blank(input)?;
     if simple::is_simple(input) {
         if let Some(expanded) =
             types::expand(input).map_err(|e| simple::show_source_line(e, input))?

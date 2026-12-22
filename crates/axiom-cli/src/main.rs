@@ -45,6 +45,8 @@ macro_rules! generated_banner {
     };
 }
 
+mod diff;
+mod examples;
 mod go;
 mod headless;
 mod init;
@@ -63,6 +65,7 @@ usage:
   tenet dev [--port N] [--no-open] [--once]
   tenet check <contract.ax>
   tenet analyze <contract.ax> [--timeout-ms N] [--report report.json]
+  tenet diff <old.ax> <new.ax> [--timeout-ms N]
   tenet check [--report check.json]
   tenet build <contract.ax> [-o output.wasm] [--report report.json] [--timeout-ms N] [--max-candidates N] [--max-memory-bytes N] [--emit js] [--lean]
   tenet build [--emit js|rust|python|go] [--lean]
@@ -98,6 +101,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         Some("dev") => dev_command(&args[1..]),
         Some("check") => check_command(&args[1..]),
         Some("analyze") => analyze_command(&args[1..]),
+        Some("diff") => diff::diff_command(&args[1..]),
         Some("build") => build_command(&args[1..]),
         Some("run") => run_command(&args[1..]),
         Some("app-run") => application_run_command(&args[1..]),
@@ -165,6 +169,7 @@ fn check_command(args: &[String]) -> Result<(), String> {
     if !matches!(contract_check, axiom_verify::ContractCheck::Valid) {
         return Err(format_contract_check_error(&contract_check));
     }
+    examples::check_file(input, &contract, None)?;
 
     println!("contract: {}", contract.name);
     println!("contract_check: {}", contract_check.status_name());
@@ -318,6 +323,9 @@ fn build_command(args: &[String]) -> Result<(), String> {
             Ok(result) => result,
             Err(error) => return synth.fail("build", None, error),
         };
+    if let Err(error) = examples::check_file(synth.input, &contract, Some(&candidate)) {
+        return synth.fail("build", None, error);
+    }
     crate::write_file(&options.output, &module)?;
     if options.emit_js {
         let guard = axiom_synth::lower_requires(&contract)?;
@@ -425,15 +433,7 @@ fn run_command(args: &[String]) -> Result<(), String> {
         .values
         .iter()
         .zip(&contract.params)
-        .map(|(value, param)| {
-            // A choice value is its place, the same in a rule with decimals.
-            let value = if contract.choice_of(&param.name).is_some() {
-                choice_value(&contract, &param.name, value)?
-            } else {
-                unscale(value, contract.decimals)?
-            };
-            parse_input_value(&value, &param.ty, contract.wide)
-        })
+        .map(|(value, param)| scalar_input(&contract, param, value))
         .collect::<Result<Vec<_>, _>>()?;
     if let Err(error) = check_requires(&contract, &values) {
         return synth.fail("run", Some(&values), error);
@@ -567,6 +567,25 @@ fn choice_value(
     }
 }
 
+/// One typed input of a plain rule.
+fn scalar_input(
+    contract: &axiom_parser::Contract,
+    param: &axiom_parser::Param,
+    value: &str,
+) -> Result<u64, String> {
+    // A choice value is its place, the same in a rule with decimals.
+    let value = if contract.choice_of(&param.name).is_some() {
+        choice_value(contract, &param.name, value)?
+    } else {
+        unscale(value, contract.decimals)?
+    };
+    parse_input_value(&value, &param.ty, contract.wide)
+}
+
+/// The proven expression of a contract: synthesized here, or taken from the
+/// rules a project build just compiled.
+type Proven<'a> = dyn Fn(&axiom_parser::Contract) -> Result<axiom_ami::Expr, String> + 'a;
+
 fn run_repeat(
     all: &[axiom_parser::Contract],
     step: &axiom_parser::Contract,
@@ -578,24 +597,12 @@ fn run_repeat(
         .find(|c| c.name == rule.start)
         .ok_or_else(|| format!("missing start rule {}", rule.start))?;
     check_input_count(&rule.name, start.params.len(), values.len())?;
-    let bits = if step.wide { 64 } else { 32 };
     let inputs = values
         .iter()
         .zip(&start.params)
         .map(|(v, p)| parse_input_value(&choice_value(start, &p.name, v)?, &p.ty, step.wide))
         .collect::<Result<Vec<_>, _>>()?;
-    let proven = axiom_synth::synthesize;
-    check_requires(start, &inputs)?;
-    let mut value = proven(start)?.try_eval_bits(&inputs, bits)?;
-    let code = proven(step)?;
-    for i in 0..inputs[rule.count] {
-        let mut args = [inputs.clone(), vec![value]].concat();
-        if rule.counted {
-            args[rule.count] = i;
-        }
-        check_requires(step, &args)?;
-        value = code.try_eval_bits(&args, bits)?;
-    }
+    let value = repeat_answer(start, step, &inputs, &axiom_synth::synthesize)?;
     println!("contract: {}", rule.name);
     println!("proof_result: VERIFIED");
     println!("verified: true");
@@ -606,6 +613,29 @@ fn run_repeat(
     Ok(())
 }
 
+/// The answer of a `repeat` rule: the start, then the step.
+fn repeat_answer(
+    start: &axiom_parser::Contract,
+    step: &axiom_parser::Contract,
+    inputs: &[u64],
+    proven: &Proven<'_>,
+) -> Result<u64, String> {
+    let rule = step.repeat.as_ref().expect("step of a repeat rule");
+    let bits = if step.wide { 64 } else { 32 };
+    check_requires(start, inputs)?;
+    let mut value = proven(start)?.try_eval_bits(inputs, bits)?;
+    let code = proven(step)?;
+    for i in 0..inputs[rule.count] {
+        let mut args = [inputs.to_vec(), vec![value]].concat();
+        if rule.counted {
+            args[rule.count] = i;
+        }
+        check_requires(step, &args)?;
+        value = code.try_eval_bits(&args, bits)?;
+    }
+    Ok(value)
+}
+
 fn run_any_length(
     all: &[axiom_parser::Contract],
     core: &axiom_parser::Contract,
@@ -614,7 +644,6 @@ fn run_any_length(
     let rule = core.list.as_ref().expect("core of a list rule");
     check_input_count(&rule.name, rule.params.len(), values.len())?;
     let ty = &core.params[0].ty;
-    let bits = if core.wide { 64 } else { 32 };
     let mut inputs = Vec::new();
     for (value, (name, list)) in values.iter().zip(&rule.params) {
         let items: Vec<&str> = if *list {
@@ -638,6 +667,33 @@ fn run_any_length(
                 .collect::<Result<Vec<_>, _>>()?,
         );
     }
+    let answers = any_length_answers(all, core, &inputs, &axiom_synth::synthesize)?;
+    let shown: Vec<String> = answers
+        .iter()
+        .map(|&result| display_result(&core.return_type, result, core.wide))
+        .collect();
+    let result = if rule.each {
+        format!("[{}]", shown.join(","))
+    } else {
+        shown.concat()
+    };
+    println!("contract: {}", rule.name);
+    println!("proof_result: VERIFIED");
+    println!("verified: true");
+    println!("result: {result}");
+    Ok(())
+}
+
+/// The answers of a rule over lists of any length: one per item when the
+/// answer is a list, else one.
+fn any_length_answers(
+    all: &[axiom_parser::Contract],
+    core: &axiom_parser::Contract,
+    inputs: &[Vec<u64>],
+    proven: &Proven<'_>,
+) -> Result<Vec<u64>, String> {
+    let rule = core.list.as_ref().expect("core of a list rule");
+    let bits = if core.wide { 64 } else { 32 };
     let mut lengths = inputs
         .iter()
         .zip(&rule.params)
@@ -650,7 +706,6 @@ fn run_any_length(
     if (n as u64) < rule.least || n as u64 > rule.max {
         return Err(js::REQUIRES_VIOLATED.to_string());
     }
-    let proven = axiom_synth::synthesize;
     let mask = if core.wide {
         u64::MAX
     } else {
@@ -700,14 +755,13 @@ fn run_any_length(
         core_args.push(total);
     }
     let code = proven(core)?;
-    let answer = |args: &[u64]| -> Result<String, String> {
+    let answer = |args: &[u64]| -> Result<u64, String> {
         check_requires(core, args)?;
-        let result = code.try_eval_bits(args, bits)?;
-        Ok(display_result(&core.return_type, result, core.wide))
+        code.try_eval_bits(args, bits)
     };
-    let result = if rule.each {
+    if rule.each {
         let totals = core_args.split_off(core_args.len() - rule.items.len());
-        let answers = (0..n)
+        (0..n)
             .map(|i| {
                 let position = if rule.position {
                     vec![i as u64 + 1]
@@ -716,16 +770,10 @@ fn run_any_length(
                 };
                 answer(&[item_args(i), vec![n as u64], position, totals.clone()].concat())
             })
-            .collect::<Result<Vec<_>, _>>()?;
-        format!("[{}]", answers.join(","))
+            .collect()
     } else {
-        answer(&core_args)?
-    };
-    println!("contract: {}", rule.name);
-    println!("proof_result: VERIFIED");
-    println!("verified: true");
-    println!("result: {result}");
-    Ok(())
+        Ok(vec![answer(&core_args)?])
+    }
 }
 
 fn check_requires(contract: &axiom_parser::Contract, values: &[u64]) -> Result<(), String> {

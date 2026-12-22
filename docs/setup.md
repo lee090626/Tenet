@@ -25,8 +25,9 @@ result: 20
 ```
 
 Published CLI archives and the all-platform VSCode extension are attached to
-GitHub Releases. The release workflow runs the workspace tests on Linux,
-Windows, and macOS before creating the release assets.
+GitHub Releases. The release workflow runs the workspace tests on Linux
+and smoke-tests the built CLI on Linux, Windows, and macOS before creating the
+release assets.
 
 A `v*` tag also publishes the CLI to npm (`npm install -g tenet-lang`, then
 `tenet`; `synthetix-cli` is published alongside during 7.x) and the extension to Open VSX. npm uses trusted
@@ -72,4 +73,4 @@ production with browser-visible settings such as `environment` and
 secrets in this file because it is served to every browser.
 
 Open the repository in VSCode, open an `.ax` file, save it once to populate
-Problems diagnostics, then click `Run Axiom`.
+Problems diagnostics, then click `Run Web`.

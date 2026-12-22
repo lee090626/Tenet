@@ -440,9 +440,46 @@ fn compile_contracts_with_cache(
 ) -> Result<Vec<CompiledFunction>, String> {
     cache.stats = VerificationCacheStats::default();
     let started = Instant::now();
-    let result = compile_contracts_inner(project, cache, options, semantics_version);
+    let result =
+        compile_contracts_inner(project, cache, options, semantics_version).and_then(|compiled| {
+            check_examples(project, &compiled)?;
+            Ok(compiled)
+        });
     cache.stats.elapsed_micros = started.elapsed().as_micros();
     result
+}
+
+/// Every `example` line of every file, against the rules just compiled.
+fn check_examples(project: &Project, compiled: &[CompiledFunction]) -> Result<(), String> {
+    let proven = |contract: &axiom_parser::Contract| {
+        compiled
+            .iter()
+            .find(|function| function.name == contract.name)
+            .map(|function| function.candidate.clone())
+            .ok_or_else(|| format!("no proven code for {}", contract.name))
+    };
+    let mut wrong = Vec::new();
+    for file in &project.files {
+        let Some(source) = project.source_contents.get(file) else {
+            return Err(format!("missing source snapshot: {}", file.display()));
+        };
+        let contracts: Vec<&axiom_parser::Contract> = compiled
+            .iter()
+            .filter(|function| &function.source == file)
+            .map(|function| &function.contract)
+            .collect();
+        wrong.extend(crate::examples::check(
+            &file.display().to_string(),
+            &String::from_utf8_lossy(source),
+            &contracts,
+            &proven,
+        )?);
+    }
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(wrong.join("\n"))
+    }
 }
 
 fn compile_contracts_inner(

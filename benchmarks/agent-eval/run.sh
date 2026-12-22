@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 axiom="$here/../../target/release/tenet"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-for round in round1 round2; do
+for round in round1 round2 round3; do
   python3 "$here/$round/oracle.py" "$work/$round-cases.json" >/dev/null
   for src in "$here/$round"/runs/* "$here/$round/reference.ax"; do
     name=$(basename "$src"); name=${name%.*}

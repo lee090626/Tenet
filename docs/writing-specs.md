@@ -25,6 +25,7 @@ fit_price(price, min, max)
 | Otherwise | `else -> value` | The answer when no line above matches; must be last |
 | Only answer | `always -> value` | A rule with one answer and no conditions |
 | Promise | `promise condition` | After the `->` lines: Tenet proves `condition` holds for every allowed input; `answer` is the rule's answer |
+| Example | `example fee(50000) is 0` | A test of the rule with these inputs; see [Examples](#examples) |
 | Note | `# text` | Ignored by the computation |
 
 Rules are read top to bottom; the first one that matches gives the answer.
@@ -210,7 +211,9 @@ promise must hold for the start and survive one step from any `value` that
 meets every promise; Tenet proves those two, and then it holds after any
 number of steps (`loop_inv` in `proofs/lean/Repeat.lean`). The promises are
 also what keeps the step's numbers in range, so bound `value` from above.
-`repeat` does not work with lists yet.
+`repeat` does not work with lists yet, and a `repeat` rule cannot have decimals:
+`with 2 decimals` would make the step count a decimal too. Write amounts in the
+smallest unit instead (15000 cents for 150.00); the count stays a plain number.
 
 ### A rule that calls itself
 
@@ -259,6 +262,8 @@ vat(price) with 2 decimals
 are moved to its places and the answer back, rounding down when places are
 dropped (`0.135` into 2 places is `0.13`). A rule can be both:
 `drift(price) can be negative with 2 decimals`; then `*` and `/` round toward 0.
+A rule with `repeat`, a rule that calls itself and a rule over a list of any
+length cannot have decimals yet.
 
 ### Text answers
 
@@ -584,9 +589,11 @@ state: {"item":2,"price":42}
 | `may divide by 0` | Add `need divisor >= 1` |
 | `is not defined for inputs [...]` | A `-` can go below 0 for those inputs; add a `need` line or a condition |
 | `is a reserved word` | Rename the input |
+| `` a `repeat` rule cannot have decimals yet `` | Drop `with N decimals` and write amounts in the smallest unit, like cents |
 | `has N decimal places but ...` | A button, or a rule from another file, needs the same `with N decimals` |
 | `use is to compare` | Write `x is 1` / `x is not 1` instead of `=` / `!=` |
 | `call-site precondition ... is not established` | The values passed to another rule may break its `need` lines; add `need` lines or a condition |
+| `example ..., but the rule answers ...` | Fix the rule, or the answer written in the `example` line |
 | `UNSATISFIABLE_PRECONDITION` | The `need` lines contradict each other |
 | `old syntax, which is no longer supported` | Rewrite the file in the forms above |
 | `an effect line has no body` | Put the lines under a rule or page, or delete them |
@@ -627,6 +634,79 @@ It also warns when a `->` line can never apply because an earlier line or a
 ```text
 warning: f: `->` line 2 never applies; an earlier line or a `need` line always matches first
 ```
+
+## Examples
+
+An `example` line inside a rule says what you expect it to answer:
+
+```
+fee(total)
+  need total <= 1000000
+
+  total >= 50000 -> 0
+  else -> 3000
+
+  example fee(50000) is 0
+  example fee(49999) is 3000
+```
+
+Write the rule's own name, then the inputs in the order and form
+`tenet run` takes them: numbers, choice values (`large`, `"B"`), lists
+(`[1,2,3]`) and, for a record input, one value per field. `yes` and `no` are
+1 and 0. The answer after `is` is one value too; for a rule that answers a
+record, name the field: `example quote(5000, 2).goods is 10000`.
+
+A wrong example fails `tenet check`, `tenet build` and `tenet dev`:
+
+```text
+rules.ax: line 7: example fee(49999) is 0, but the rule answers 3000
+```
+
+An example of a rule that repeats or calls itself may take at most 1,000,000
+steps. A rule over a fixed list (`prices[3]`) that answers a list cannot have
+examples yet, and a rule over lists of any length that answers a choice takes
+the choice's place, from 0. Only the inputs you write are checked; a `promise` line is what holds for
+every input. `tenet run` skips examples, so you can use it to find the right
+answer.
+
+## Checking a change to a rule
+
+`tenet diff old.ax new.ax` compares two versions of a rule file, rule by rule.
+With git, save the old version beside the new one:
+
+```bash
+git show HEAD:./rules.ax > old.ax
+tenet diff old.ax rules.ax
+```
+
+```text
+changed: fee
+  total = 50000: before 0, after 3000
+  newly accepted: total = 1000001
+```
+
+It also compares the rules of the files its `from` lines name, shown with
+their file, as in `fee (fees.ax)`. An `old.ax` beside the new version reads
+those files as they are now. When they changed too, compare with a checkout of
+the old commit (`git worktree add ../before HEAD`).
+
+| Result | Means |
+|---|---|
+| `unchanged` | The rule, with the rules it uses written out, is the same as before |
+| `same` | It is written another way; proven to accept the same inputs and give the same answers |
+| `changed` | Followed by an input whose answer changed, or that only one version accepts, or by a name or number that changed in generated code |
+| `added`, `removed` | Only one version has a rule with this name |
+| `not compared` | Neither proven the same nor shown to differ, and why |
+
+The command succeeds only when every rule is `unchanged` or `same`. Inputs are
+matched by their place, not their name, as callers pass them. `same` is about
+inputs and answers: whether a `promise` line holds is for `tenet build`.
+
+A changed rule is `not compared` when it is over lists of any length, repeats
+or calls itself, or when the two versions take a different number of inputs or
+other numbers (`can be negative`, `with big numbers`, decimal places). It is
+also `not compared` when Z3 cannot decide within 10 seconds for the rule;
+`--timeout-ms` changes that.
 
 ## Proving with Lean
 
@@ -676,6 +756,10 @@ tenet check      # rules are valid and proven
 tenet dev        # live app; edits to .ax files rebuild it
 tenet build      # static output in dist/
 ```
+
+When you change a rule that is already in use, add an `example` line for each
+answer you were told, and run [`tenet diff`](#checking-a-change-to-a-rule)
+against the old version to see that nothing else moved.
 
 Use `tenet run file.ax -- <inputs>` to try a single rule, and
 `tenet run . --action "Label"` to press one button of a project (see Effects).

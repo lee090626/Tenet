@@ -1,0 +1,60 @@
+# Shop money rules. All inputs are whole numbers; an input out of range throws.
+
+# Percent off for a member tier.
+member_rate(tier)
+  need tier <= 2
+  tier is 0 -> 0
+  tier is 1 -> 3
+  else -> 5
+
+# Goods amount after the member discount.
+goods(price, qty, tier)
+  need price <= 100000
+  need qty >= 1 and qty <= 100
+  need tier <= 2
+  always -> price * qty * (100 - member_rate(tier)) / 100
+
+shipping(subtotal, remote)
+  need subtotal <= 10000000
+  need remote <= 1
+  base = base_shipping(subtotal)
+  remote is 1 -> base + 2500
+  else -> base
+
+base_shipping(subtotal)
+  need subtotal <= 10000000
+  subtotal >= 50000 -> 0
+  else -> 3000
+
+order_total(price, qty, tier, remote)
+  need price <= 100000
+  need qty >= 1 and qty <= 100
+  need tier <= 2
+  need remote <= 1
+  always -> goods(price, qty, tier) + shipping(goods(price, qty, tier), remote)
+
+points(price, qty, tier)
+  need price <= 100000
+  need qty >= 1 and qty <= 100
+  need tier <= 2
+  always -> min(goods(price, qty, tier) / 100, 5000)
+
+refund(price, qty, tier, days)
+  need price <= 100000
+  need qty >= 1 and qty <= 100
+  need tier <= 2
+  need days <= 365
+  days <= 7 -> goods(price, qty, tier)
+  days <= 30 -> goods(price, qty, tier) / 2
+  else -> 0
+
+late_fee(amount, days)
+  need amount <= 10000000
+  need days <= 365
+  always -> amount * min(days, 30) * 5 / 10000
+
+# The first installment carries the remainder.
+first_installment(amount, months)
+  need amount <= 10000000
+  need months >= 1 and months <= 24
+  always -> amount - amount / months * (months - 1)

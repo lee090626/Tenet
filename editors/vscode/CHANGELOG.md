@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.1.0 - 2026-12-22
+
+`example` lines in rules are highlighted, and a wrong one is reported when the rule is checked. The bundled CLI adds `tenet diff`; see the main changelog for details.
+
 ## 7.0.0 - 2026-12-21
 
 The extension is now Tenet throughout. Commands are `tenet.run` and `tenet.dev` (update keybindings that used `synthetix.run` or `synthetix.dev`); settings are `tenet.cliPath` and `tenet.runInput`, and the old `synthetix.axiomPath` and `synthetix.runInput` are still read when the new ones are not set. The bundled CLI is `tenet`, and the extension finds `tenet.toml` (or `synthetix.toml`). The extension ID is unchanged, so it updates in place; see the main changelog for details.

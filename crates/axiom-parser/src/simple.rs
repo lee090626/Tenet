@@ -569,7 +569,7 @@ fn rule_line(
         });
     } else {
         return Err(format!(
-            "line {line_no}: expected `need ...`, `name = value`, `condition -> value`, `else -> value`, `always -> value`, or `promise ...`"
+            "line {line_no}: expected `need ...`, `name = value`, `condition -> value`, `else -> value`, `always -> value`, `promise ...`, or `example name(...) is ...`"
         ));
     }
     Ok(())

@@ -11,7 +11,7 @@ library for JS/TS, Rust, Python or Go, or as WebAssembly.
 You write *what* must hold. `tenet` checks the rule, searches for an
 implementation, proves it with the Z3 SMT solver, and generates the code.
 
-**Status: stable (7.0.0).** The tool works end to end and is released for
+**Status: stable (7.1.0).** The tool works end to end and is released for
 Linux, Windows and macOS. New language features are on hold while I test where
 proven rules pay off; see [the experiment](#an-experiment-do-coding-agents-need-this)
 and [What I learned](#what-i-learned).
@@ -96,7 +96,7 @@ types, text answers and multi-file modules. See [writing specs](docs/writing-spe
 
 | Part | Status | How |
 |---|---|---|
-| The rule's answer for every allowed input | **Proven** | Z3, bit-vector semantics ([semantics](docs/semantics.md)) |
+| The rule's answer for every allowed input | **Proven** | Z3, bit-vector semantics ([reference evaluator](crates/axiom-verify/src/reference.rs)) |
 | No overflow; contradictory `need` lines are reported | **Proven** | Z3 |
 | `promise` lines; list, loop and recursion facts | **Proven** | Z3 plus Lean 4 lemmas |
 | Generated JS, Python, Rust, Go and WASM equal the proven expression | **Tested** | Differential tests: example rules run at their `need` boundaries through AMI, WASM, JS and Python and must agree; Rust and Go output is compiled and spot-checked |
@@ -106,8 +106,10 @@ types, text answers and multi-file modules. See [writing specs](docs/writing-spe
 | Page effects (host calls) | **Unverified** | Marked `UNVERIFIED` in every build report |
 
 The proof says the code does what **the rule** says. Whether the rule says what
-you meant is for you to read; `tenet analyze` reports rules whose answer is not
-unique.
+you meant is for you to check. Two things help: an `example fee(50000) is 0`
+line fails the build when the rule answers something else, and `tenet diff
+old.ax new.ax` shows an input whose answer a change moved, or proves that none
+did.
 
 ---
 
@@ -128,8 +130,12 @@ did not make the errors Tenet prevents (both JS agents noticed the 2⁵³ trap
 and used `BigInt`). The `.ax` route took 1.4–3× the time. Agents learned the
 language from the docs alone and had every rule verified within two minutes.
 
-What this does not measure: ambiguous or wrong specs, regressions when rules
-change, and the cost of human review. If formal rules pay off, it is there.
+A later round asked the same models to change eight working rules that use one
+another, twice per condition. All eight runs were correct again, with no
+regressions either way, and `.ax` took 1.5–3× the time.
+
+What this does not measure: ambiguous or wrong specs, large codebases, and the
+cost of human review. If formal rules pay off, it is there.
 
 ---
 
@@ -168,7 +174,7 @@ crates/
 proofs/lean/         Lean 4 lemmas for lists, loops, settlement
 editors/vscode/      .ax syntax and commands
 benchmarks/          agent experiment
-docs/                language guide, semantics, design notes, premortem
+docs/                language guide, limitations, setup, error handling
 ```
 
 Crate dependency direction is enforced by [a test](crates/axiom-cli/tests/crate_boundaries.rs).
@@ -215,9 +221,6 @@ the users, the tool as the thing under test.
   emitters are tested, and the verifier itself is trusted. A verifier bug that
   treated some signed comparisons as unsigned (fixed in 6.0.4) showed why the
   table above matters.
-- **Write the failure down first.** [docs/premortem-2027-12.md](docs/premortem-2027-12.md)
-  lists how this project could fail, each with a leading indicator. The
-  experiment above came from it.
 
 ## License
 

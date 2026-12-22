@@ -1,8 +1,8 @@
 # Support scope and known limitations
 
 This page describes what the current Tenet release supports and what it
-does not. The detailed rules are in [semantics.md](semantics.md) and
-[application-boundary.md](application-boundary.md).
+does not. The language itself is described in
+[writing-specs.md](writing-specs.md).
 
 ## Supported
 
@@ -41,6 +41,8 @@ does not. The detailed rules are in [semantics.md](semantics.md) and
 - **Some number forms do not mix.** A button passes values only to a rule with
   the same decimal places, and a rule uses a rule from another file only with
   the same places; pages calculate only with values that cannot be negative.
+  Rules that repeat, call themselves or take a list of any length cannot have
+  decimals.
 - **Text answers are for pages.** A rule with text answers that are not in a
   `type` cannot be used by another rule, and `contracts.js` returns the answer's
   position, not the text. Texts in a `type` (`type Grade = "A" | "B"`) can be
