@@ -153,7 +153,9 @@ fn head(line: &str, line_no: usize) -> Result<Option<Head>, String> {
     let Some(length) = length else {
         return Ok(None);
     };
-    if suffix.contains("decimal") {
+    // The text after the mark is a hidden `need`, which may name an input `decimal`.
+    let declared = suffix.split(crate::types::NEED_MARK).next();
+    if declared.is_some_and(|s| s.contains("decimal")) {
         return Err(format!(
             "line {line_no}: a rule with a list of any length cannot have decimals yet"
         ));
@@ -1116,6 +1118,11 @@ mod tests {
             "total(p[n]) with 2 decimals\n  need n <= 5\n  need p <= 10\n  always -> sum(p)\n",
         );
         assert!(e.contains("cannot have decimals yet"), "{e}");
+        // An input's own name is not a `with N decimals`.
+        parse_module(
+            "type Size = small | large\n\ntotal(p[n], decimal: Size)\n  need n <= 5\n  need p <= 10\n  always -> sum(p)\n",
+        )
+        .unwrap();
     }
 
     #[test]
