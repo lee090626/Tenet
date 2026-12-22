@@ -361,5 +361,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" release-assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Synthetix $GITHUB_REF_NAME" \
+            --title "Tenet $GITHUB_REF_NAME" \
             --generate-notes
