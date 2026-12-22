@@ -45,6 +45,7 @@ macro_rules! generated_banner {
     };
 }
 
+mod diff;
 mod go;
 mod headless;
 mod init;
@@ -63,6 +64,7 @@ usage:
   tenet dev [--port N] [--no-open] [--once]
   tenet check <contract.ax>
   tenet analyze <contract.ax> [--timeout-ms N] [--report report.json]
+  tenet diff <old.ax> <new.ax> [--timeout-ms N]
   tenet check [--report check.json]
   tenet build <contract.ax> [-o output.wasm] [--report report.json] [--timeout-ms N] [--max-candidates N] [--max-memory-bytes N] [--emit js] [--lean]
   tenet build [--emit js|rust|python|go] [--lean]
@@ -98,6 +100,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         Some("dev") => dev_command(&args[1..]),
         Some("check") => check_command(&args[1..]),
         Some("analyze") => analyze_command(&args[1..]),
+        Some("diff") => diff::diff_command(&args[1..]),
         Some("build") => build_command(&args[1..]),
         Some("run") => run_command(&args[1..]),
         Some("app-run") => application_run_command(&args[1..]),

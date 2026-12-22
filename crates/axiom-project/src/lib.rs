@@ -335,6 +335,36 @@ pub fn load(config_path: impl AsRef<Path>) -> Result<Project, String> {
     link_project(config, modules)
 }
 
+/// Loads one rule file and the files its `from` lines name, without a project
+/// file. Imports must stay inside the project the file is in, or else inside
+/// the file's own folder.
+pub fn load_file(path: impl AsRef<Path>) -> Result<Project, String> {
+    let entry = canonical(path.as_ref())?;
+    let config = find_config(&entry).ok();
+    let root = config
+        .as_deref()
+        .unwrap_or(&entry)
+        .parent()
+        .ok_or_else(|| format!("cannot determine the folder of {}", entry.display()))?
+        .to_path_buf();
+    let mut modules = Vec::new();
+    visit_module(
+        &entry,
+        &mut modules,
+        &mut Vec::new(),
+        &mut ImportCache::default(),
+        &root,
+    )?;
+    let config = ProjectConfig {
+        root,
+        entry,
+        target: "web".to_string(),
+        emit: None,
+        storage_schema_version: 1,
+    };
+    link_project(config, modules)
+}
+
 /// The project file. `synthetix.toml`, its name before 7.0, is still read
 /// when a folder has no `tenet.toml`.
 pub const CONFIG: &str = "tenet.toml";

@@ -628,6 +628,45 @@ It also warns when a `->` line can never apply because an earlier line or a
 warning: f: `->` line 2 never applies; an earlier line or a `need` line always matches first
 ```
 
+## Checking a change to a rule
+
+`tenet diff old.ax new.ax` compares two versions of a rule file, rule by rule.
+With git, save the old version beside the new one:
+
+```bash
+git show HEAD:./rules.ax > old.ax
+tenet diff old.ax rules.ax
+```
+
+```text
+changed: fee
+  total = 50000: before 0, after 3000
+  newly accepted: total = 1000001
+```
+
+It also compares the rules of the files its `from` lines name, shown with
+their file, as in `fee (fees.ax)`. An `old.ax` beside the new version reads
+those files as they are now. When they changed too, compare with a checkout of
+the old commit (`git worktree add ../before HEAD`).
+
+| Result | Means |
+|---|---|
+| `unchanged` | The rule, with the rules it uses written out, is the same as before |
+| `same` | It is written another way; proven to accept the same inputs and give the same answers |
+| `changed` | Followed by an input whose answer changed, or that only one version accepts, or by a name or number that changed in generated code |
+| `added`, `removed` | Only one version has a rule with this name |
+| `not compared` | Neither proven the same nor shown to differ, and why |
+
+The command succeeds only when every rule is `unchanged` or `same`. Inputs are
+matched by their place, not their name, as callers pass them. `same` is about
+inputs and answers: whether a `promise` line holds is for `tenet build`.
+
+A changed rule is `not compared` when it is over lists of any length, repeats
+or calls itself, or when the two versions take a different number of inputs or
+other numbers (`can be negative`, `with big numbers`, decimal places). It is
+also `not compared` when Z3 cannot decide within 10 seconds for the rule;
+`--timeout-ms` changes that.
+
 ## Proving with Lean
 
 `tenet build --lean` also writes each rule's proof as a Lean theorem

@@ -70,6 +70,7 @@ impl Drop for Width {
         BITS.with(|cell| cell.set(self.0));
     }
 }
+pub mod diff;
 pub mod reference;
 pub mod uniqueness;
 
