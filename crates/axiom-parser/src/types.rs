@@ -496,6 +496,7 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
         ));
     }
     chain.push(base.clone());
+    let source = &*crate::examples::blank(source)?;
     let mut lines: Vec<String> = source.lines().map(String::from).collect();
     let mut added: Vec<String> = Vec::new();
     let mut added_types: Vec<String> = Vec::new();
@@ -521,6 +522,9 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
                 if chain.contains(&other_base) {
                     return Err("`from` lines import each other in a circle".to_string());
                 }
+                // Here, so a malformed `example` line names its own file.
+                crate::examples::blank(&other_source)
+                    .map_err(|error| format!("{}: {error}", file.trim()))?;
                 let (other, other_known) =
                     imported(&other_source, &other_base, read, chain, cache)?;
                 let (_, ranges) = crate::parse_module_known(&other, &other_known)

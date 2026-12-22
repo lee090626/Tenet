@@ -25,6 +25,7 @@ fit_price(price, min, max)
 | Otherwise | `else -> value` | The answer when no line above matches; must be last |
 | Only answer | `always -> value` | A rule with one answer and no conditions |
 | Promise | `promise condition` | After the `->` lines: Tenet proves `condition` holds for every allowed input; `answer` is the rule's answer |
+| Example | `example fee(50000) is 0` | A test of the rule with these inputs; see [Examples](#examples) |
 | Note | `# text` | Ignored by the computation |
 
 Rules are read top to bottom; the first one that matches gives the answer.
@@ -587,6 +588,7 @@ state: {"item":2,"price":42}
 | `has N decimal places but ...` | A button, or a rule from another file, needs the same `with N decimals` |
 | `use is to compare` | Write `x is 1` / `x is not 1` instead of `=` / `!=` |
 | `call-site precondition ... is not established` | The values passed to another rule may break its `need` lines; add `need` lines or a condition |
+| `example ..., but the rule answers ...` | Fix the rule, or the answer written in the `example` line |
 | `UNSATISFIABLE_PRECONDITION` | The `need` lines contradict each other |
 | `old syntax, which is no longer supported` | Rewrite the file in the forms above |
 | `an effect line has no body` | Put the lines under a rule or page, or delete them |
@@ -627,6 +629,38 @@ It also warns when a `->` line can never apply because an earlier line or a
 ```text
 warning: f: `->` line 2 never applies; an earlier line or a `need` line always matches first
 ```
+
+## Examples
+
+An `example` line inside a rule says what you expect it to answer:
+
+```
+fee(total)
+  need total <= 1000000
+
+  total >= 50000 -> 0
+  else -> 3000
+
+  example fee(50000) is 0
+  example fee(49999) is 3000
+```
+
+Write the rule's own name, then the inputs in the order and form
+`tenet run` takes them: numbers, choice values (`large`, `"B"`), lists
+(`[1,2,3]`) and, for a record input, one value per field. `yes` and `no` are
+1 and 0. The answer after `is` is one value too; for a rule that answers a
+record, name the field: `example quote(5000, 2).goods is 10000`.
+
+A wrong example fails `tenet check`, `tenet build` and `tenet dev`:
+
+```text
+rules.ax: line 7: example fee(49999) is 0, but the rule answers 3000
+```
+
+An example of a rule that repeats or calls itself may take at most 1,000,000
+steps. Only the inputs you write are checked; a `promise` line is what holds for
+every input. `tenet run` skips examples, so you can use it to find the right
+answer.
 
 ## Checking a change to a rule
 
