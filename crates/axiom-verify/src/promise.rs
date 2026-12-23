@@ -29,16 +29,30 @@ pub enum Outcome {
     Unknown(String),
 }
 
-/// What the search may spend, counted in evaluated expression nodes and not
-/// in time, so that it finds the same input on every machine.
-const SEARCH_NODES: usize = 200_000_000;
+/// What the search may spend, counted in expression nodes and not in time, so
+/// that it finds the same input on every machine. Most inputs reach only a few
+/// nodes, as they are refused or take one branch.
+const SEARCH_NODES: usize = 4_000_000_000;
 const SEARCH_TRIES: usize = 2_000_000;
 /// The integer proof gets this share of the time; it decides nearly every
 /// promise that holds.
 const INT_SHARE: u32 = 2;
 
 /// Decides the promise `contract` states, within `timeout_ms` for each proof.
+///
+/// On a thread of its own, so in a Z3 context of its own: what Z3 proved
+/// before in a context changes how long the next proof takes, and a promise
+/// would be proven or not depending on which ones were checked before it.
 pub fn check(contract: &Contract, timeout_ms: u32) -> Result<Outcome, String> {
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| check_here(contract, timeout_ms))
+            .join()
+            .map_err(|_| "the check stopped unexpectedly".to_string())?
+    })
+}
+
+fn check_here(contract: &Contract, timeout_ms: u32) -> Result<Outcome, String> {
     let _width = Width::of(contract);
     let mut search = Search::new(contract)?;
     // A short search first: it finds nearly every broken promise. The long
