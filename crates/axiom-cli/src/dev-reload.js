@@ -20,4 +20,4 @@ setInterval(async () => {
     else if (version !== __devVersion) location.reload();
     __onBuildError(error ?? null);
   } catch (_) {}
-}, 500);
+}, 200);

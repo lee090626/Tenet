@@ -7,6 +7,8 @@
 //! builds ([`axiom_parser::typed`]), so a condition is a boolean and an index
 //! a number by construction, not by a check here.
 
+use std::borrow::Cow;
+
 use axiom_ami::Expr;
 use axiom_parser::typed::{self, Arith, Arr, Bool, Cmp, Loop, Num, NumNode, Term};
 use axiom_parser::{Contract, SpecExpr, Type};
@@ -127,12 +129,32 @@ pub fn eval_spec(
             args.len()
         ));
     }
-    let elaborated = typed::elaborate(expr, &contract.named_params(), Some(&contract.return_type))?;
-    let term = elaborated
-        .term
-        .ok_or_else(|| "non-scalar expressions cannot be evaluated as contracts".to_string())?;
-    let mut cx = Cx::new(contract, args, result)?;
-    term_value(&term, &mut cx)
+    PreparedSpec::new(expr, contract)?.eval(args, result)
+}
+
+/// A specification expression typed once, to evaluate on many inputs.
+pub(crate) struct PreparedSpec {
+    term: Term,
+    layout: Vec<(usize, usize)>,
+}
+
+impl PreparedSpec {
+    pub(crate) fn new(expr: &SpecExpr, contract: &Contract) -> Result<PreparedSpec, String> {
+        let elaborated =
+            typed::elaborate(expr, &contract.named_params(), Some(&contract.return_type))?;
+        let term = elaborated
+            .term
+            .ok_or_else(|| "non-scalar expressions cannot be evaluated as contracts".to_string())?;
+        Ok(PreparedSpec {
+            term,
+            layout: input_layout(contract)?,
+        })
+    }
+
+    /// The value for `args`, one word per flattened input of the contract.
+    pub(crate) fn eval(&self, args: &[u32], result: u32) -> Result<Value, String> {
+        term_value(&self.term, &mut Cx::with_layout(&self.layout, args, result))
+    }
 }
 
 /// Checks a concrete input using the contract implication
@@ -189,7 +211,7 @@ struct Cx<'a> {
     result: u32,
     /// Each parameter's first flattened input and its width (its length for
     /// an array, 1 otherwise), in parameter order.
-    layout: Vec<(usize, usize)>,
+    layout: Cow<'a, [(usize, usize)]>,
     bools: Vec<bool>,
     nums: Vec<u32>,
     arrs: Vec<Vec<u32>>,
@@ -197,25 +219,37 @@ struct Cx<'a> {
 
 impl<'a> Cx<'a> {
     fn new(contract: &Contract, args: &'a [u32], result: u32) -> Result<Self, String> {
-        let (offsets, _) = axiom_parser::verified_abi_layout(&contract.params)?;
-        let layout = contract
-            .params
-            .iter()
-            .zip(offsets)
-            .map(|(param, offset)| match &param.ty {
-                Type::FixedArray(_, length) => (offset, *length),
-                _ => (offset, 1),
-            })
-            .collect();
-        Ok(Cx {
+        Ok(Cx::with_layout(input_layout(contract)?, args, result))
+    }
+
+    fn with_layout(
+        layout: impl Into<Cow<'a, [(usize, usize)]>>,
+        args: &'a [u32],
+        result: u32,
+    ) -> Self {
+        Cx {
             args,
             result,
-            layout,
+            layout: layout.into(),
             bools: Vec::new(),
             nums: Vec::new(),
             arrs: Vec::new(),
-        })
+        }
     }
+}
+
+/// See [`Cx::layout`].
+fn input_layout(contract: &Contract) -> Result<Vec<(usize, usize)>, String> {
+    let (offsets, _) = axiom_parser::verified_abi_layout(&contract.params)?;
+    Ok(contract
+        .params
+        .iter()
+        .zip(offsets)
+        .map(|(param, offset)| match &param.ty {
+            Type::FixedArray(_, length) => (offset, *length),
+            _ => (offset, 1),
+        })
+        .collect())
 }
 
 fn bind_bool(cx: &mut Cx<'_>, slot: usize, value: bool) {

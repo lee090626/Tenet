@@ -371,8 +371,25 @@ pub fn rule_examples(contract: &Contract) -> Vec<(usize, Vec<u32>, u32)> {
     pool.sort_unstable();
     pool.dedup();
 
-    let truthy = |expr: &SpecExpr, args: &[u32]| {
-        reference::eval_spec(expr, contract, args, 0) == Ok(reference::Value::Bool(true))
+    // An input is drawn as one number per parameter, so none fits an array.
+    if contract.params.iter().any(|param| param.ty.words() != 1) {
+        return Vec::new();
+    }
+    let prepare = |expr: &SpecExpr| reference::PreparedSpec::new(expr, contract).ok();
+    let Some(requires) = contract
+        .requires
+        .iter()
+        .map(prepare)
+        .collect::<Option<Vec<_>>>()
+    else {
+        return Vec::new();
+    };
+    let rules: Vec<_> = rules
+        .into_iter()
+        .map(|(condition, value)| (condition.map(prepare), prepare(value)))
+        .collect();
+    let truthy = |spec: &reference::PreparedSpec, args: &[u32]| {
+        spec.eval(args, 0) == Ok(reference::Value::Bool(true))
     };
     let mut found: Vec<Option<(Vec<u32>, u32)>> = vec![None; rules.len()];
     let mut seed: u64 = 0x9e37_79b9;
@@ -390,19 +407,23 @@ pub fn rule_examples(contract: &Contract) -> Vec<(usize, Vec<u32>, u32)> {
                 pool[((seed >> 33) as usize) % pool.len()]
             })
             .collect();
-        if !contract.requires.iter().all(|clause| truthy(clause, &args)) {
+        if !requires.iter().all(|clause| truthy(clause, &args)) {
             continue;
         }
-        let Some(rule) = rules
-            .iter()
-            .position(|(condition, _)| condition.is_none_or(|c| truthy(c, &args)))
-        else {
+        let Some(rule) = rules.iter().position(|(condition, _)| {
+            condition
+                .as_ref()
+                .is_none_or(|c| c.as_ref().is_some_and(|c| truthy(c, &args)))
+        }) else {
             continue;
         };
         if found[rule].is_some() {
             continue;
         }
-        match reference::eval_spec(rules[rule].1, contract, &args, 0) {
+        let Some(value) = &rules[rule].1 else {
+            continue;
+        };
+        match value.eval(&args, 0) {
             Ok(reference::Value::U32(answer)) => found[rule] = Some((args, answer)),
             Ok(reference::Value::I32(answer)) => found[rule] = Some((args, answer as u32)),
             _ => {}

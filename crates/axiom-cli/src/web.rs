@@ -303,25 +303,32 @@ fn build_project(
 /// decide in time, or that is not translated fails the build: with `--lean`,
 /// only proofs Lean checked pass.
 fn prove_with_lean(compiled: &[CompiledFunction], dir: &Path) -> Result<(), String> {
-    use crate::lean::{Outcome, prove};
+    use crate::lean::{Outcome, prove_all};
     if dir.exists() {
         fs::remove_dir_all(dir)
             .map_err(|error| format!("cannot remove stale {}: {error}", dir.display()))?;
     }
     fs::create_dir_all(dir).map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
     let (mut proved, mut uncovered, mut unproven, mut failures) = (0, 0, 0, Vec::new());
-    for function in compiled {
-        let path = dir.join(format!("{}.lean", function.name));
-        let outcome = prove(&function.contract, &function.candidate, &path)?;
-        println!("lean: {} {}", function.name, outcome.line());
+    let rules: Vec<_> = compiled
+        .iter()
+        .map(|function| {
+            let path = dir.join(format!("{}.lean", function.name));
+            (&function.contract, &function.candidate, path)
+        })
+        .collect();
+    prove_all(&rules, |index, outcome| {
+        println!("lean: {} {}", compiled[index].name, outcome.line());
         match outcome {
             Outcome::Proved => proved += 1,
             Outcome::NotCovered(_) => uncovered += 1,
             Outcome::Unproven => unproven += 1,
             Outcome::Skipped => {}
-            Outcome::Failed(output) => failures.push(format!("{}:\n{output}", path.display())),
+            Outcome::Failed(output) => {
+                failures.push(format!("{}:\n{output}", rules[index].2.display()));
+            }
         }
-    }
+    })?;
     println!(
         "lean_result: {proved} proved, {uncovered} not covered, {unproven} unproven, {} failed",
         failures.len()
@@ -350,8 +357,9 @@ pub fn check(config_path: &Path, promises: Option<&Path>) -> Result<(), String> 
     println!("files: {}", project.files.len());
     println!("contracts: {}", compiled.len());
     println!("pages: {}", project.pages.len());
-    for linked in &project.contracts {
-        crate::print_unreachable_rules(&linked.contract);
+    let contracts: Vec<_> = project.contracts.iter().map(|l| &l.contract).collect();
+    for notes in crate::all_rule_notes(&contracts) {
+        print!("{notes}");
     }
     crate::print_verified_status();
     println!("verified: true");
@@ -532,7 +540,7 @@ fn compile_contracts_inner(
         .iter()
         .map(|linked| (ContractId::from(linked), linked))
         .collect::<HashMap<_, _>>();
-    // Rules whose callees are all proven are proven together, one thread each;
+    // Rules whose callees are all proven are proven together, several at a time;
     // results are then recorded in verification order, so output and the first
     // error reported stay the same as one by one.
     let mut remaining: Vec<&ContractId> = project.verification_order.iter().collect();
@@ -653,7 +661,7 @@ fn compile_contracts_inner(
                         .is_some_and(|entry| entry.key == *key)
             })
             .collect();
-        // A fixed pool of at most one thread per core. Each thread keeps its own
+        // A fixed pool of threads (`proof_workers`). Each thread keeps its own
         // solver state and candidate buffers, so one thread per rule made peak
         // memory grow with the rule count. Results go back by wave index, so the
         // output order does not change.
@@ -663,9 +671,7 @@ fn compile_contracts_inner(
             .filter(|(_, miss)| **miss)
             .map(|(index, _)| index)
             .collect();
-        let workers = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .min(jobs.len());
+        let workers = crate::proof_workers().min(jobs.len());
         let next_job = std::sync::atomic::AtomicUsize::new(0);
         let results: std::sync::Mutex<Vec<Option<Result<Expr, String>>>> =
             std::sync::Mutex::new(vec![None; wave.len()]);
@@ -1478,7 +1484,7 @@ fn watch_project(
 ) {
     let mut snapshot = file_snapshot_for(&watched_files);
     loop {
-        thread::sleep(Duration::from_millis(300));
+        thread::sleep(Duration::from_millis(100));
         rebuild_if_changed(
             &config_path,
             &output_dir,
@@ -2552,7 +2558,7 @@ const bytes = fs.readFileSync(process.env.AXIOM_TEST_WASM);
         build_with_cache(&config, &output_dir, &mut cache, true).unwrap();
         let dev_javascript = std::fs::read_to_string(output_dir.join("app.js")).unwrap();
         assert!(dev_javascript.contains("/__synthetix/status"));
-        assert!(dev_javascript.contains("}, 500);"));
+        assert!(dev_javascript.contains("}, 200);"));
         let project = axiom_project::load(&config).unwrap();
         let mut watched_files = project.files;
         watched_files.push(config.clone());
