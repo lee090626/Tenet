@@ -1,7 +1,10 @@
 //! Checks a rule's proof with Lean (`--lean`, issue #211).
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 
 use axiom_ami::Expr;
 use axiom_parser::Contract;
@@ -63,6 +66,55 @@ pub fn prove(contract: &Contract, candidate: &Expr, path: &Path) -> Result<Outco
         Some(split) => check(split, path),
         None => Ok(outcome),
     }
+}
+
+/// The most `lean` processes at once: each takes 0.3 to 1.2 GB.
+const MAX_JOBS: usize = 4;
+
+/// Proves every `(rule, answer, path)` with several `lean` processes at a
+/// time. `report` gets the outcomes in the rules' order, each as soon as it
+/// and those before it are known. The first error stops the rest.
+pub fn prove_all(
+    rules: &[(&Contract, &Expr, PathBuf)],
+    mut report: impl FnMut(usize, Outcome),
+) -> Result<(), String> {
+    let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get());
+    let workers = cores.min(MAX_JOBS).min(rules.len());
+    let next = AtomicUsize::new(0);
+    let (sender, outcomes) = mpsc::channel();
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            let (next, sender) = (&next, sender.clone());
+            scope.spawn(move || {
+                while let Some((index, (contract, candidate, path))) = {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    rules.get(index).map(|rule| (index, rule))
+                } {
+                    let outcome = prove(contract, candidate, path);
+                    if outcome.is_err() {
+                        next.store(rules.len(), Ordering::Relaxed);
+                    }
+                    if sender.send((index, outcome)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(sender);
+        let mut waiting = BTreeMap::new();
+        let mut reported = 0;
+        for (index, outcome) in outcomes {
+            waiting.insert(index, outcome);
+            while let Some(outcome) = waiting.remove(&reported) {
+                report(reported, outcome?);
+                reported += 1;
+            }
+        }
+        // A rule before the failed one may not have been tried.
+        waiting
+            .into_values()
+            .try_for_each(|outcome| outcome.map(|_| ()))
+    })
 }
 
 fn check(export: LeanExport, path: &Path) -> Result<Outcome, String> {

@@ -3,6 +3,7 @@
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
+    ops::ControlFlow,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -10,6 +11,7 @@ use std::{
 use axiom_ami::Expr;
 use axiom_parser::{BinaryOp, Contract, DeclarationKind, Param, SpecExpr, Type};
 use axiom_verify::{ContractCheck, ProofResult, check_contract, verify};
+use batches::BATCH_COST;
 
 struct PreconditionsSatisfiable;
 
@@ -166,7 +168,6 @@ fn search_with_options(
         return Err("verified ABI exceeds 256 flattened inputs".to_string());
     }
     let started = Instant::now();
-    let mut checked = 0;
     let bytes_per_sample = std::mem::size_of::<Vec<u32>>()
         .saturating_add(
             contract
@@ -214,15 +215,21 @@ fn search_with_options(
         Ok(())
     };
     if let Err(error) = cache_result {
-        return Ok(sample_error_result(error, checked));
+        return Ok(sample_error_result(error, 0));
     }
-    let mut first_verified = None;
-    // Cost of the proven written answer: only cheaper candidates are searched.
-    let mut written_cost = None;
-    let mut written_is_first = false;
     let generation_limit = options
         .max_candidates
         .min(options.max_memory_bytes / (std::mem::size_of::<Expr>().saturating_mul(32).max(1)));
+    let mut search = Search {
+        contract,
+        options,
+        clauses: &clauses,
+        started,
+        cegis,
+        checked: 0,
+        first_verified: None,
+        written_is_first: false,
+    };
 
     if let Some(candidate) = candidate_from_contract(contract)? {
         // No sample filter: samples outside `requires` (a zero divisor) would
@@ -236,14 +243,10 @@ fn search_with_options(
                         candidates_checked: 1,
                     });
                 }
-                written_cost = Some(axiom_wasm::instruction_cost(&candidate));
-                written_is_first = true;
-                first_verified = Some(candidate);
+                return search.cheaper_than(candidate, argument_count, generation_limit);
             }
             ProofResult::Counterexample(values) => {
-                if let Err(result) =
-                    cegis.learn(&clauses, &values, started, options.timeout, checked)
-                {
+                if let Err(result) = search.learn(&values) {
                     return Ok(result);
                 }
             }
@@ -253,152 +256,51 @@ fn search_with_options(
         }
     }
 
+    let argument_types = argument_types(contract);
     let mut generation_truncated = generation_limit == 0;
-    for batch_index in 0..6 {
-        let mut candidates = match batch_index {
-            0 => base_candidates(argument_count, generation_limit, started, options.timeout),
-            1 => depth_one_candidates(argument_count, generation_limit, started, options.timeout),
-            2 => conditional_candidates(argument_count, generation_limit, started, options.timeout),
-            3 => constant_conditional_candidates(
-                argument_count,
-                generation_limit,
-                started,
-                options.timeout,
-            ),
-            4 => {
-                let conditional = conditional_candidates(
-                    argument_count,
-                    generation_limit,
-                    started,
-                    options.timeout,
-                );
-                nested_conditional_candidates(
-                    argument_count,
-                    &conditional,
-                    generation_limit,
-                    started,
-                    options.timeout,
-                )
-            }
-            5 => depth_two_candidates(argument_count, generation_limit, started, options.timeout),
-            _ => unreachable!("fixed synthesis batch index"),
-        };
-        if contract
-            .params
-            .iter()
-            .any(|param| matches!(param.ty, Type::FixedArray(_, _)))
-        {
+    for batch_index in 0..BATCH_COST.len() {
+        let mut candidates = batches::batch_candidates(
+            batch_index,
+            argument_count,
+            generation_limit,
+            started,
+            options.timeout,
+        );
+        if has_arrays(contract) {
             let mut reads =
                 array_read_candidates(contract, generation_limit, started, options.timeout)?;
             reads.extend(candidates);
             candidates = dedupe_and_cap(reads, generation_limit);
         }
         generation_truncated |= generation_limit > 0 && candidates.len() >= generation_limit;
-        if timed_out(started, options.timeout) {
-            if let Some(candidate) = first_verified.clone() {
-                return Ok(SynthesisResult::Found {
-                    candidate,
-                    diagnostic: None,
-                    candidates_checked: checked,
-                });
-            }
-            return Ok(SynthesisResult::Timeout {
-                candidates_checked: checked,
-            });
+        if batch_index == 1 {
+            // The one batch still holding both `a + b` and `b + a`.
+            candidates = dedupe_and_cap(candidates, generation_limit);
         }
-        let mut candidates = typed_candidates(candidates, contract);
+        if timed_out(started, options.timeout) {
+            return Ok(search.timed_out());
+        }
+        candidates.retain(|candidate| has_return_type(candidate, contract, &argument_types));
         let estimated_memory = candidates
             .iter()
             .map(estimated_candidate_bytes)
             .sum::<usize>();
         if estimated_memory > options.max_memory_bytes {
-            // The search only looks for a cheaper form of a proven answer.
-            if let Some(candidate) = first_verified {
-                return Ok(SynthesisResult::Found {
-                    candidate,
-                    diagnostic: None,
-                    candidates_checked: checked,
-                });
-            }
-            return Ok(SynthesisResult::ResourceLimit {
-                candidates_checked: checked,
-                limit: options.max_memory_bytes,
-            });
+            return Ok(search.stopped(options.max_memory_bytes));
         }
         // Stable generation order is deterministic and preserves the existing
         // preference for cheaper source-shaped candidates on equal-cost ties.
-        candidates.sort_by_key(axiom_wasm::instruction_cost);
+        candidates.sort_by_cached_key(axiom_wasm::instruction_cost);
 
         for candidate in candidates {
-            // Sorted by cost: nothing after this beats the written answer.
-            if written_cost.is_some_and(|cost| axiom_wasm::instruction_cost(&candidate) > cost) {
-                break;
-            }
-            if timed_out(started, options.timeout) {
-                if let Some(candidate) = &first_verified {
-                    return Ok(SynthesisResult::Found {
-                        candidate: candidate.clone(),
-                        diagnostic: None,
-                        candidates_checked: checked,
-                    });
-                }
-                return Ok(SynthesisResult::Timeout {
-                    candidates_checked: checked,
-                });
-            }
-            if checked >= options.max_candidates {
-                if let Some(candidate) = &first_verified {
-                    return Ok(SynthesisResult::Found {
-                        candidate: candidate.clone(),
-                        diagnostic: None,
-                        candidates_checked: checked,
-                    });
-                }
-                return Ok(SynthesisResult::ResourceLimit {
-                    candidates_checked: checked,
-                    limit: options.max_candidates,
-                });
-            }
-            let matches_samples = cegis.matches(&clauses, &candidate);
-            if !matches_samples {
-                continue;
-            }
-            checked += 1;
-            match verify(contract, &candidate)? {
-                ProofResult::Verified => {
-                    if std::mem::take(&mut written_is_first) {
-                        // At most the written answer's cost and found first: it
-                        // replaces it, as the search alone would have picked it.
-                        first_verified = Some(candidate);
-                    } else if let Some(first) = &first_verified {
-                        if first != &candidate {
-                            return Ok(SynthesisResult::Found {
-                                candidate: first.clone(),
-                                diagnostic: Some(axiom_verify::Diagnostic::AmbiguousCandidates),
-                                candidates_checked: checked,
-                            });
-                        }
-                    } else {
-                        first_verified = Some(candidate);
-                    }
-                }
-                ProofResult::Counterexample(values) => {
-                    if let Err(result) =
-                        cegis.learn(&clauses, &values, started, options.timeout, checked)
-                    {
-                        return Ok(result);
-                    }
-                }
-                // A proven answer stands; this candidate is only not used.
-                ProofResult::SolverUnknown if first_verified.is_some() => {}
-                ProofResult::SolverUnknown => {
-                    return Err(SOLVER_UNKNOWN.to_string());
-                }
+            if let ControlFlow::Break(result) = search.consider(candidate)? {
+                return Ok(result);
             }
         }
     }
 
-    if let Some(candidate) = first_verified {
+    let checked = search.checked;
+    if let Some(candidate) = search.first_verified {
         return Ok(SynthesisResult::Found {
             candidate,
             diagnostic: None,
@@ -427,8 +329,300 @@ fn search_with_options(
 
     Ok(SynthesisResult::NoCandidate {
         candidates_checked: checked,
-        last_counterexample: cegis.last_counterexample,
+        last_counterexample: search.cegis.last_counterexample,
     })
+}
+
+/// One bounded search: what it has tried and found so far.
+struct Search<'a> {
+    contract: &'a Contract,
+    options: SynthesisOptions,
+    clauses: &'a Clauses,
+    started: Instant,
+    cegis: CegisState,
+    /// Candidates that passed every sample and went to the solver.
+    checked: usize,
+    first_verified: Option<Expr>,
+    /// `first_verified` is the rule's written answer.
+    written_is_first: bool,
+}
+
+impl Search<'_> {
+    fn learn(&mut self, values: &[u64]) -> Result<(), SynthesisResult> {
+        self.cegis.learn(
+            self.clauses,
+            values,
+            self.started,
+            self.options.timeout,
+            self.checked,
+        )
+    }
+
+    /// The result when time runs out: a proven answer stands.
+    fn timed_out(&self) -> SynthesisResult {
+        match &self.first_verified {
+            Some(_) => self.stopped(0),
+            None => SynthesisResult::Timeout {
+                candidates_checked: self.checked,
+            },
+        }
+    }
+
+    /// The result when the search stops at `limit`: a proven answer stands.
+    fn stopped(&self, limit: usize) -> SynthesisResult {
+        match &self.first_verified {
+            Some(candidate) => SynthesisResult::Found {
+                candidate: candidate.clone(),
+                diagnostic: None,
+                candidates_checked: self.checked,
+            },
+            None => SynthesisResult::ResourceLimit {
+                candidates_checked: self.checked,
+                limit,
+            },
+        }
+    }
+
+    /// Whether the search must stop before trying one more candidate.
+    fn out_of_budget(&self) -> Option<SynthesisResult> {
+        if timed_out(self.started, self.options.timeout) {
+            Some(self.timed_out())
+        } else if self.checked >= self.options.max_candidates {
+            Some(self.stopped(self.options.max_candidates))
+        } else {
+            None
+        }
+    }
+
+    /// Tries one candidate; `Break` holds the search's result.
+    fn consider(&mut self, candidate: Expr) -> Result<ControlFlow<SynthesisResult>, String> {
+        if let Some(result) = self.out_of_budget() {
+            return Ok(ControlFlow::Break(result));
+        }
+        if !self.cegis.matches(self.clauses, &candidate) {
+            return Ok(ControlFlow::Continue(()));
+        }
+        self.checked += 1;
+        match verify(self.contract, &candidate)? {
+            ProofResult::Verified => {
+                if std::mem::take(&mut self.written_is_first) {
+                    // At most the written answer's cost and found first: it
+                    // replaces it, as the search alone would have picked it.
+                    self.first_verified = Some(candidate);
+                } else if let Some(first) = &self.first_verified {
+                    if first != &candidate {
+                        return Ok(ControlFlow::Break(SynthesisResult::Found {
+                            candidate: first.clone(),
+                            diagnostic: Some(axiom_verify::Diagnostic::AmbiguousCandidates),
+                            candidates_checked: self.checked,
+                        }));
+                    }
+                } else {
+                    self.first_verified = Some(candidate);
+                }
+            }
+            ProofResult::Counterexample(values) => {
+                if let Err(result) = self.learn(&values) {
+                    return Ok(ControlFlow::Break(result));
+                }
+            }
+            // A proven answer stands; this candidate is only not used.
+            ProofResult::SolverUnknown if self.first_verified.is_some() => {}
+            ProofResult::SolverUnknown => return Err(SOLVER_UNKNOWN.to_string()),
+        }
+        Ok(ControlFlow::Continue(()))
+    }
+
+    /// Looks for a candidate that costs no more than `written`, the rule's
+    /// proven answer. Nearly every candidate fails on one of a few samples, so
+    /// each is judged there from its operands' values and built only if it passes.
+    fn cheaper_than(
+        mut self,
+        written: Expr,
+        argument_count: usize,
+        generation_limit: usize,
+    ) -> Result<SynthesisResult, String> {
+        let written_cost = axiom_wasm::instruction_cost(&written);
+        self.first_verified = Some(written);
+        self.written_is_first = true;
+        let argument_types = argument_types(self.contract);
+        let mut reads = if has_arrays(self.contract) {
+            array_read_candidates(
+                self.contract,
+                generation_limit,
+                self.started,
+                self.options.timeout,
+            )?
+        } else {
+            Vec::new()
+        };
+        let read_count = reads.len();
+        reads.retain(|read| has_return_type(read, self.contract, &argument_types));
+        reads.sort_by_cached_key(axiom_wasm::instruction_cost);
+        let mut probed: Vec<usize> = Vec::new();
+        for (index, cost) in BATCH_COST.into_iter().enumerate() {
+            // Every batch repeats the reads; cheaper ones go first, and a read
+            // goes before a batch of its own cost.
+            let (before, after): (Vec<&Expr>, Vec<&Expr>) = reads
+                .iter()
+                .filter(|read| axiom_wasm::instruction_cost(read) <= written_cost)
+                .partition(|read| axiom_wasm::instruction_cost(read) <= cost);
+            for read in before {
+                if let ControlFlow::Break(result) = self.consider(read.clone())? {
+                    return Ok(result);
+                }
+            }
+            if cost <= written_cost
+                && let Some(result) = self.try_batch(
+                    index,
+                    argument_count,
+                    generation_limit,
+                    read_count,
+                    &argument_types,
+                    &mut probed,
+                )?
+            {
+                return Ok(result);
+            }
+            for read in after {
+                if let ControlFlow::Break(result) = self.consider(read.clone())? {
+                    return Ok(result);
+                }
+            }
+        }
+        Ok(self.stopped(0))
+    }
+
+    /// Tries one batch's candidates; `Some` is the search's result. `reads` of
+    /// the generation limit are taken by array reads, and `probed` names the
+    /// samples that rejected candidates so far.
+    fn try_batch(
+        &mut self,
+        index: usize,
+        argument_count: usize,
+        generation_limit: usize,
+        reads: usize,
+        argument_types: &[Type],
+        probed: &mut Vec<usize>,
+    ) -> Result<Option<SynthesisResult>, String> {
+        let families = batches::batch(
+            index,
+            argument_count,
+            generation_limit,
+            self.started,
+            self.options.timeout,
+        );
+        let mut left = generation_limit.saturating_sub(reads);
+        // Operator batches hold both `a + b` and `b + a`: try one of them.
+        let mut tried = HashSet::new();
+        for family in &families {
+            let mut probes: Vec<Probe> = probed
+                .iter()
+                .filter_map(|sample| Probe::new(family, &self.cegis, *sample))
+                .collect();
+            let end = family.visit(|shape, choice| {
+                if left == 0 {
+                    return ControlFlow::Break(None);
+                }
+                left -= 1;
+                if let Some(result) = self.out_of_budget() {
+                    return ControlFlow::Break(Some(Ok(result)));
+                }
+                if !probes
+                    .iter_mut()
+                    .all(|probe| probe.passes(self.clauses, shape, choice))
+                {
+                    return ControlFlow::Continue(());
+                }
+                let candidate = canonicalize(family.build(shape, choice));
+                if !has_return_type(&candidate, self.contract, argument_types)
+                    || !tried.insert(candidate.clone())
+                {
+                    return ControlFlow::Continue(());
+                }
+                let checked = self.checked;
+                match self.consider(candidate) {
+                    Ok(ControlFlow::Continue(())) => {}
+                    Ok(ControlFlow::Break(result)) => {
+                        return ControlFlow::Break(Some(Ok(result)));
+                    }
+                    Err(error) => return ControlFlow::Break(Some(Err(error))),
+                }
+                let rejecting = self.cegis.last_rejection.get();
+                if self.checked == checked
+                    && probed.len() < MAX_PROBES
+                    && !probed.contains(&rejecting)
+                {
+                    probed.push(rejecting);
+                    probes.extend(Probe::new(family, &self.cegis, rejecting));
+                }
+                ControlFlow::Continue(())
+            });
+            match end {
+                ControlFlow::Break(Some(result)) => return result.map(Some),
+                ControlFlow::Break(None) => break,
+                ControlFlow::Continue(()) => {}
+            }
+        }
+        Ok(None)
+    }
+}
+
+/// Samples a candidate is judged on before it is built.
+const MAX_PROBES: usize = 16;
+
+/// One sample, with the value every operand of a family has there.
+struct Probe {
+    sample: Vec<u32>,
+    required: Option<bool>,
+    /// Each shape over `Arg(0)`, `Arg(1)`, ..., run on its operands' values.
+    shapes: Vec<Expr>,
+    values: Vec<Vec<u32>>,
+    /// Whether the spec accepts each answer seen for the sample.
+    verdicts: HashMap<u32, bool>,
+}
+
+impl Probe {
+    /// `None` when an operand has no value on the sample.
+    fn new(family: &batches::Family, cegis: &CegisState, sample: usize) -> Option<Probe> {
+        let args = cegis.samples.get(sample)?;
+        let values = family
+            .operands
+            .iter()
+            .map(|list| list.iter().map(|e| e.eval_checked(args).ok()).collect())
+            .collect::<Option<Vec<_>>>()?;
+        let holes: Vec<Expr> = (0..values.len()).map(|i| Expr::Arg(i as u8)).collect();
+        let holes: Vec<&Expr> = holes.iter().collect();
+        Some(Probe {
+            sample: args.clone(),
+            required: cegis.required(sample),
+            shapes: family.shapes.iter().map(|shape| shape(&holes)).collect(),
+            values,
+            verdicts: HashMap::new(),
+        })
+    }
+
+    /// Whether the chosen candidate passes the sample, as `sample_matches` says.
+    fn passes(&mut self, clauses: &Clauses, shape: usize, choice: &[usize]) -> bool {
+        let mut operands = [0; 3];
+        for ((operand, values), index) in operands.iter_mut().zip(&self.values).zip(choice) {
+            *operand = values[*index];
+        }
+        let Ok(answer) = self.shapes[shape].eval_checked(&operands) else {
+            return false;
+        };
+        *self.verdicts.entry(answer).or_insert_with(|| {
+            let answer = Expr::Const(u64::from(answer));
+            sample_matches(clauses, &answer, &self.sample, self.required)
+        })
+    }
+}
+
+fn has_arrays(contract: &Contract) -> bool {
+    contract
+        .params
+        .iter()
+        .any(|param| matches!(param.ty, Type::FixedArray(_, _)))
 }
 
 fn resource_fallback_candidates(contract: &Contract) -> Vec<Expr> {
@@ -593,19 +787,23 @@ impl CegisState {
         Ok(())
     }
 
+    /// The cached "sample satisfies the requires" answer, if any.
+    fn required(&self, sample: usize) -> Option<bool> {
+        self.required_samples
+            .as_deref()
+            .filter(|cache| cache.len() == self.samples.len())
+            .map(|cache| cache[sample])
+    }
+
     fn matches(&self, clauses: &Clauses, candidate: &Expr) -> bool {
         // The answer is "every sample passes", so the order of the checks does
         // not change it. Most candidates fail on the same sample, so start there.
-        let required = self
-            .required_samples
-            .as_deref()
-            .filter(|cache| cache.len() == self.samples.len());
         let check = |index: usize| {
             sample_matches(
                 clauses,
                 candidate,
                 &self.samples[index],
-                required.map(|cache| cache[index]),
+                self.required(index),
             )
         };
         let hint = self.last_rejection.get();
@@ -781,38 +979,6 @@ pub fn check_requires(contract: &Contract, args: &[u32]) -> Result<(), String> {
     clauses.as_ref().map_err(Clone::clone)?.check_requires(args)
 }
 
-fn argument_candidates(
-    argument_count: usize,
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    let mut args = Vec::new();
-    for index in 0..argument_count.min(limit) {
-        if timed_out(started, timeout) {
-            break;
-        }
-        args.push(Expr::Arg(index as u8));
-    }
-    args
-}
-
-fn base_candidates(
-    argument_count: usize,
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    let mut base = argument_candidates(argument_count, limit, started, timeout);
-    for value in 0..=16 {
-        if base.len() == limit || timed_out(started, timeout) {
-            break;
-        }
-        base.push(Expr::Const(value));
-    }
-    base
-}
-
 fn array_read_candidates(
     contract: &Contract,
     limit: usize,
@@ -848,35 +1014,30 @@ fn array_read_candidates(
     Ok(candidates)
 }
 
-fn typed_candidates(candidates: Vec<Expr>, contract: &Contract) -> Vec<Expr> {
-    unique_in_order(
-        candidates
-            .into_iter()
-            .map(canonicalize)
-            .filter(|candidate| {
-                candidate_type(candidate, contract) == Some(contract.return_type.clone())
-            }),
-        usize::MAX,
-    )
+fn has_return_type(candidate: &Expr, contract: &Contract, argument_types: &[Type]) -> bool {
+    candidate_type(candidate, argument_types).as_ref() == Some(&contract.return_type)
 }
 
-fn candidate_type(expr: &Expr, contract: &Contract) -> Option<Type> {
+fn candidate_type(expr: &Expr, argument_types: &[Type]) -> Option<Type> {
     match expr {
-        Expr::Arg(index) => candidate_argument_type(*index as usize, contract),
+        Expr::Arg(index) => argument_types.get(usize::from(*index)).cloned(),
         Expr::Const(_) => Some(Type::U32),
         Expr::ArrayGet { elements, index }
             if !elements.is_empty()
                 && elements
                     .iter()
-                    .all(|element| candidate_type(element, contract) == Some(Type::U32))
-                && matches!(candidate_type(index, contract), Some(Type::U32 | Type::I32)) =>
+                    .all(|element| candidate_type(element, argument_types) == Some(Type::U32))
+                && matches!(
+                    candidate_type(index, argument_types),
+                    Some(Type::U32 | Type::I32)
+                ) =>
         {
             Some(Type::U32)
         }
         Expr::Guard { condition, value }
-            if candidate_type(condition, contract) == Some(Type::Bool) =>
+            if candidate_type(condition, argument_types) == Some(Type::Bool) =>
         {
-            candidate_type(value, contract)
+            candidate_type(value, argument_types)
         }
         Expr::Add(lhs, rhs)
         | Expr::Sub(lhs, rhs)
@@ -888,12 +1049,13 @@ fn candidate_type(expr: &Expr, contract: &Contract) -> Option<Type> {
         | Expr::Shl(lhs, rhs)
         | Expr::BitAnd(lhs, rhs)
         | Expr::BitOr(lhs, rhs)
-        | Expr::BitXor(lhs, rhs) => {
-            numeric_candidate_type(candidate_type(lhs, contract), candidate_type(rhs, contract))
-        }
+        | Expr::BitXor(lhs, rhs) => numeric_candidate_type(
+            candidate_type(lhs, argument_types),
+            candidate_type(rhs, argument_types),
+        ),
         Expr::Eq(lhs, rhs) | Expr::Ne(lhs, rhs) => {
-            let lhs_type = candidate_type(lhs, contract)?;
-            let rhs_type = candidate_type(rhs, contract)?;
+            let lhs_type = candidate_type(lhs, argument_types)?;
+            let rhs_type = candidate_type(rhs, argument_types)?;
             if lhs_type == rhs_type
                 || numeric_candidate_type(Some(lhs_type), Some(rhs_type)).is_some()
             {
@@ -909,13 +1071,14 @@ fn candidate_type(expr: &Expr, contract: &Contract) -> Option<Type> {
         | Expr::SLt(lhs, rhs)
         | Expr::SLe(lhs, rhs)
         | Expr::SGt(lhs, rhs)
-        | Expr::SGe(lhs, rhs) => {
-            numeric_candidate_type(candidate_type(lhs, contract), candidate_type(rhs, contract))
-                .map(|_| Type::Bool)
-        }
+        | Expr::SGe(lhs, rhs) => numeric_candidate_type(
+            candidate_type(lhs, argument_types),
+            candidate_type(rhs, argument_types),
+        )
+        .map(|_| Type::Bool),
         Expr::And(lhs, rhs) | Expr::Or(lhs, rhs)
-            if candidate_type(lhs, contract) == Some(Type::Bool)
-                && candidate_type(rhs, contract) == Some(Type::Bool) =>
+            if candidate_type(lhs, argument_types) == Some(Type::Bool)
+                && candidate_type(rhs, argument_types) == Some(Type::Bool) =>
         {
             Some(Type::Bool)
         }
@@ -924,29 +1087,28 @@ fn candidate_type(expr: &Expr, contract: &Contract) -> Option<Type> {
             condition,
             then_branch,
             else_branch,
-        } if candidate_type(condition, contract) == Some(Type::Bool) => {
-            let then_type = candidate_type(then_branch, contract)?;
-            let else_type = candidate_type(else_branch, contract)?;
+        } if candidate_type(condition, argument_types) == Some(Type::Bool) => {
+            let then_type = candidate_type(then_branch, argument_types)?;
+            let else_type = candidate_type(else_branch, argument_types)?;
             (then_type == else_type).then_some(then_type)
         }
         Expr::Select { .. } | Expr::ArrayGet { .. } | Expr::Guard { .. } => None,
     }
 }
 
-fn candidate_argument_type(index: usize, contract: &Contract) -> Option<Type> {
-    let (offsets, arity) = axiom_parser::verified_abi_layout(&contract.params).ok()?;
-    if index >= arity {
-        return None;
-    }
-    for (param_index, param) in contract.params.iter().enumerate() {
-        if (offsets[param_index]..offsets[param_index] + param.ty.words()).contains(&index) {
-            return Some(match &param.ty {
-                Type::FixedArray(_, _) => Type::U32,
-                ty => ty.clone(),
-            });
-        }
-    }
-    None
+/// The type of each flattened argument.
+fn argument_types(contract: &Contract) -> Vec<Type> {
+    contract
+        .params
+        .iter()
+        .flat_map(|param| {
+            let ty = match &param.ty {
+                Type::FixedArray(_, _) => &Type::U32,
+                ty => ty,
+            };
+            std::iter::repeat_n(ty.clone(), param.ty.words())
+        })
+        .collect()
 }
 
 fn numeric_candidate_type(lhs: Option<Type>, rhs: Option<Type>) -> Option<Type> {
@@ -1009,221 +1171,6 @@ fn estimated_candidate_bytes(expr: &Expr) -> usize {
             .children()
             .map(estimated_candidate_bytes)
             .sum::<usize>()
-}
-
-fn depth_one_candidates(
-    argument_count: usize,
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    let base = base_candidates(argument_count, limit, started, timeout);
-    combine_candidates(&base, &base, limit, started, timeout)
-}
-
-fn depth_two_candidates(
-    argument_count: usize,
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    // ponytail: cap depth-two enumeration; raise the bound after measuring real workloads.
-    let base = base_candidates(argument_count, limit, started, timeout);
-    let depth_one = depth_one_candidates(argument_count, limit, started, timeout);
-    let mut candidates = combine_candidates(&depth_one, &base, limit, started, timeout);
-    if candidates.len() < limit && !timed_out(started, timeout) {
-        candidates.extend(combine_candidates(
-            &base,
-            &depth_one,
-            limit - candidates.len(),
-            started,
-            timeout,
-        ));
-    }
-    dedupe_and_cap(candidates, limit)
-}
-
-fn conditional_candidates(
-    argument_count: usize,
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    let args = argument_candidates(argument_count, limit, started, timeout);
-    let conditions = comparison_candidates(&args, limit, started, timeout);
-    select_candidates(&conditions, &args, limit, started, timeout)
-}
-
-fn constant_conditional_candidates(
-    argument_count: usize,
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    // ponytail: constants stay in the small 0..=16 seed set; widen after benchmarks.
-    if limit == 0 {
-        return Vec::new();
-    }
-
-    let args = argument_candidates(argument_count, limit, started, timeout);
-    let constants = (0..=16).map(Expr::Const).collect::<Vec<_>>();
-    let mut values = args.clone();
-    values.extend(constants.iter().cloned());
-    let mut conditions = Vec::new();
-
-    for arg in &args {
-        for constant in &constants {
-            if timed_out(started, timeout) {
-                return Vec::new();
-            }
-            conditions.extend([
-                Expr::Gt(Box::new(arg.clone()), Box::new(constant.clone())),
-                Expr::Ge(Box::new(arg.clone()), Box::new(constant.clone())),
-                Expr::Lt(Box::new(arg.clone()), Box::new(constant.clone())),
-                Expr::Le(Box::new(arg.clone()), Box::new(constant.clone())),
-                Expr::Gt(Box::new(constant.clone()), Box::new(arg.clone())),
-                Expr::Ge(Box::new(constant.clone()), Box::new(arg.clone())),
-                Expr::Lt(Box::new(constant.clone()), Box::new(arg.clone())),
-                Expr::Le(Box::new(constant.clone()), Box::new(arg.clone())),
-            ]);
-            if conditions.len() >= limit {
-                break;
-            }
-        }
-        if conditions.len() >= limit {
-            break;
-        }
-    }
-
-    select_candidates(&conditions, &values, limit, started, timeout)
-}
-
-/// `if c { a } else { b }` for each condition and each pair of `values`, in
-/// order, until `limit` candidates or the timeout.
-fn select_candidates(
-    conditions: &[Expr],
-    values: &[Expr],
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    let mut candidates = Vec::new();
-    if limit == 0 {
-        return candidates;
-    }
-    'all: for condition in conditions {
-        for then_branch in values {
-            for else_branch in values {
-                if timed_out(started, timeout) {
-                    break 'all;
-                }
-                candidates.push(Expr::Select {
-                    condition: Box::new(condition.clone()),
-                    then_branch: Box::new(then_branch.clone()),
-                    else_branch: Box::new(else_branch.clone()),
-                });
-                if candidates.len() == limit {
-                    break 'all;
-                }
-            }
-        }
-    }
-    dedupe_and_cap(candidates, limit)
-}
-
-fn nested_conditional_candidates(
-    argument_count: usize,
-    inner_candidates: &[Expr],
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    // ponytail: one nested select and parameter-only branches; add deeper trees after benchmarks.
-    let args = argument_candidates(argument_count, limit, started, timeout);
-    let conditions = comparison_candidates(&args, limit, started, timeout);
-    let mut candidates = Vec::new();
-
-    for condition in &conditions {
-        for branch in &args {
-            for inner in inner_candidates {
-                if timed_out(started, timeout) {
-                    return dedupe_and_cap(candidates, limit);
-                }
-                candidates.push(Expr::Select {
-                    condition: Box::new(condition.clone()),
-                    then_branch: Box::new(branch.clone()),
-                    else_branch: Box::new(inner.clone()),
-                });
-                if candidates.len() == limit {
-                    return dedupe_and_cap(candidates, limit);
-                }
-            }
-        }
-    }
-
-    dedupe_and_cap(candidates, limit)
-}
-
-fn comparison_candidates(
-    args: &[Expr],
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    let mut candidates = Vec::new();
-    'pairs: for lhs in args {
-        for rhs in args {
-            if timed_out(started, timeout) {
-                break 'pairs;
-            }
-            candidates.extend([
-                Expr::Gt(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::Ge(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::Lt(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::Le(Box::new(lhs.clone()), Box::new(rhs.clone())),
-            ]);
-            if candidates.len() >= limit {
-                candidates.truncate(limit);
-                break 'pairs;
-            }
-        }
-    }
-    candidates
-}
-
-fn combine_candidates(
-    lhs: &[Expr],
-    rhs: &[Expr],
-    limit: usize,
-    started: Instant,
-    timeout: Option<Duration>,
-) -> Vec<Expr> {
-    let mut seen = HashSet::new();
-    let mut candidates = Vec::new();
-    'pairs: for lhs in lhs {
-        for rhs in rhs {
-            if timed_out(started, timeout) {
-                break 'pairs;
-            }
-            for candidate in [
-                Expr::Shl(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::Mul(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::Add(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::Sub(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::BitAnd(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::BitOr(Box::new(lhs.clone()), Box::new(rhs.clone())),
-                Expr::BitXor(Box::new(lhs.clone()), Box::new(rhs.clone())),
-            ] {
-                if seen.insert(candidate.clone()) {
-                    candidates.push(candidate);
-                    if candidates.len() == limit {
-                        break 'pairs;
-                    }
-                }
-            }
-        }
-    }
-    candidates
 }
 
 fn dedupe_and_cap(candidates: Vec<Expr>, limit: usize) -> Vec<Expr> {
@@ -1473,6 +1420,7 @@ impl std::fmt::Display for SpecError {
     }
 }
 
+mod batches;
 mod spec;
 
 use spec::{Clauses, candidate_from_contract};
@@ -1944,8 +1892,10 @@ mod tests {
     #[test]
     fn search_result_and_candidate_order_are_deterministic() {
         let contract = parse(include_str!("../../../tests/legacy/basics/mul8.ax")).unwrap();
-        let first_order = depth_one_candidates(contract.params.len(), 1000, Instant::now(), None);
-        let second_order = depth_one_candidates(contract.params.len(), 1000, Instant::now(), None);
+        let first_order =
+            batches::batch_candidates(1, contract.params.len(), 1000, Instant::now(), None);
+        let second_order =
+            batches::batch_candidates(1, contract.params.len(), 1000, Instant::now(), None);
         assert_eq!(first_order, second_order);
 
         let first = synthesize_result_with_options(&contract, SynthesisOptions::default()).unwrap();
@@ -1958,12 +1908,14 @@ mod tests {
     fn candidate_batches_enforce_count_and_elapsed_time_budgets() {
         let limit = 31;
         let started = Instant::now();
-        assert!(base_candidates(1000, limit, started, None).len() <= limit);
-        assert!(conditional_candidates(1000, limit, started, None).len() <= limit);
-        assert!(depth_two_candidates(1000, limit, started, None).len() <= limit);
+        assert!(batches::batch_candidates(0, 1000, limit, started, None).len() <= limit);
+        assert!(batches::batch_candidates(2, 1000, limit, started, None).len() <= limit);
+        assert!(batches::batch_candidates(5, 1000, limit, started, None).len() <= limit);
 
         let expired = Instant::now() - Duration::from_secs(1);
-        assert!(depth_two_candidates(1000, limit, expired, Some(Duration::ZERO)).is_empty());
+        assert!(
+            batches::batch_candidates(5, 1000, limit, expired, Some(Duration::ZERO)).is_empty()
+        );
     }
 
     #[test]
@@ -2089,6 +2041,16 @@ mod tests {
         assert_eq!(axiom_wasm::run_with_args(&module, &[1]).unwrap(), 0);
     }
 
+    /// An element is a number: `7` must not stand in for `true`.
+    #[test]
+    fn a_bool_answer_is_never_replaced_by_an_array_read() {
+        let contract =
+            parse("contract set(a: [u32; 1]) -> bool { ensures result == (a[0] != 0); }").unwrap();
+        let candidate = synthesize(&contract).unwrap();
+        assert_eq!(candidate.eval(&[7]), 1);
+        assert_eq!(candidate.eval(&[0]), 0);
+    }
+
     #[test]
     fn typed_kernel_rejects_candidates_with_wrong_result_type() {
         let contract =
@@ -2099,8 +2061,10 @@ mod tests {
             Expr::Add(Box::new(Expr::Arg(0)), Box::new(Expr::Const(1))),
         ];
 
-        assert_eq!(candidate_type(&Expr::Arg(0), &contract), Some(Type::Bool));
-        assert_eq!(typed_candidates(candidates, &contract), vec![Expr::Arg(0)]);
+        let types = argument_types(&contract);
+        let mut kept = candidates;
+        kept.retain(|candidate| has_return_type(candidate, &contract, &types));
+        assert_eq!(kept, vec![Expr::Arg(0)]);
     }
 
     #[test]

@@ -991,9 +991,44 @@ fn read_contract(input: &str) -> Result<axiom_parser::Contract, String> {
 /// Warns about `->` lines that an earlier line always beats, and prints one
 /// example per reachable `->` line so people can compare it with their intent.
 pub(crate) fn print_unreachable_rules(contract: &axiom_parser::Contract) {
+    print!("{}", rule_notes(contract));
+}
+
+/// Threads that prove a project's rules. Most proofs are short and spend their
+/// time allocating, so past half of the cores more threads only cost CPU time.
+pub(crate) fn proof_workers() -> usize {
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    (cores / 2).max(cores.min(4))
+}
+
+/// Each rule's notes, in order, worked out side by side.
+pub(crate) fn all_rule_notes(contracts: &[&axiom_parser::Contract]) -> Vec<String> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let notes = std::sync::Mutex::new(vec![String::new(); contracts.len()]);
+    let workers = proof_workers().min(contracts.len());
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                while let Some((index, contract)) = {
+                    let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    contracts.get(index).map(|contract| (index, contract))
+                } {
+                    let text = rule_notes(contract);
+                    notes.lock().expect("rule notes lock")[index] = text;
+                }
+            });
+        }
+    });
+    notes.into_inner().expect("rule notes lock")
+}
+
+/// The `->` lines that never apply, then one example per line that does.
+fn rule_notes(contract: &axiom_parser::Contract) -> String {
+    let mut notes = String::new();
     let examples = axiom_verify::rule_examples(contract);
     for rule in axiom_verify::unreachable_rules(contract, &examples) {
-        println!(
+        let _ = writeln!(
+            notes,
             "warning: {}: `->` line {rule} never applies; an earlier line or a `need` line always matches first",
             contract.name
         );
@@ -1005,12 +1040,14 @@ pub(crate) fn print_unreachable_rules(contract: &axiom_parser::Contract) {
             .map(|(value, param)| shown_input(contract, param, u64::from(*value)))
             .collect();
         let answer = answer_text(contract, u64::from(answer));
-        println!(
+        let _ = writeln!(
+            notes,
             "example: {}({}) = {answer}   (`->` line {rule})",
             contract.name,
             args.join(", ")
         );
     }
+    notes
 }
 
 fn format_contract_check_error(check: &axiom_verify::ContractCheck) -> String {
