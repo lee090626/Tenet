@@ -12,9 +12,11 @@ You write *what* must hold. `tenet` checks the rule, searches for an
 implementation, proves it with the Z3 SMT solver, and generates the code.
 
 **Status: stable (7.2.0).** The tool works end to end and is released for
-Linux, Windows and macOS. New language features are on hold while I test where
-proven rules pay off; see [the experiment](#an-experiment-do-coding-agents-need-this)
-and [What I learned](#what-i-learned).
+Linux, Windows and macOS. The current focus is keeping
+[promises between rules](docs/writing-specs.md#promises-between-rules) when
+coding agents change them. Whether that pays off is not measured yet; see
+[the experiment](#an-experiment-do-coding-agents-need-this) and
+[What I learned](#what-i-learned).
 
 > **Renamed in 7.0:** Synthetix and the `axiom` command are now **Tenet**: the `tenet` command, `tenet.toml`, `tenet.*` VS Code settings and the npm package `tenet-lang`. During 7.x the old names still work: the `axiom` command (installed by npm), `synthetix.toml`, `synthetix.*` settings and the `synthetix-cli` npm package.
 

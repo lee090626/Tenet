@@ -12,8 +12,9 @@ Tenet은 가격, 수수료, 나눠 내기, 한도 같은 작은 계산 규칙을
 탐색하고, Z3 SMT 솔버로 증명한 다음 코드를 만듭니다.
 
 **상태: 안정 버전 (7.2.0).** 처음부터 끝까지 동작하고 Linux, Windows, macOS용으로
-배포되어 있습니다. 증명된 규칙이 어디서 효과가 있는지 시험하는 동안 새 언어 기능은
-보류합니다. [실험](#실험-코딩-에이전트에게-이게-필요한가)과
+배포되어 있습니다. 지금은 코딩 에이전트가 규칙을 고쳐도
+[규칙 사이의 약속](docs/writing-specs.md#promises-between-rules)이 지켜지게 하는 데 집중합니다.
+효과가 있는지는 아직 재지 않았습니다. [실험](#실험-코딩-에이전트에게-이게-필요한가)과
 [배운 것](#배운-것)을 보세요.
 
 > **7.0에서 이름이 Tenet으로 바뀌었습니다.** Synthetix와 `axiom` 명령은 이제 Tenet입니다: `tenet` 명령, `tenet.toml`, `tenet.*` VS Code 설정, npm 패키지 `tenet-lang`. 7.x 동안에는 옛 이름도 동작합니다: `axiom` 명령(npm으로 설치한 경우), `synthetix.toml`, `synthetix.*` 설정, `synthetix-cli` npm 패키지.
