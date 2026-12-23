@@ -141,6 +141,10 @@ thread_local! {
     static DECIDED: RefCell<HashMap<Vec<Bool>, bool>> = RefCell::new(HashMap::new());
 }
 
+/// A search can ask about thousands of candidates, and each remembered question
+/// keeps its expressions in memory. One rule repeats far fewer than this.
+const DECIDED_LIMIT: usize = 256;
+
 fn decided(question: &[Bool]) -> Option<bool> {
     DECIDED.with_borrow(|decided| decided.get(question).copied())
 }
@@ -151,7 +155,12 @@ fn remember(question: Vec<Bool>, answer: SatResult) {
         SatResult::Unsat => false,
         SatResult::Unknown => return,
     };
-    DECIDED.with_borrow_mut(|decided| decided.insert(question, found));
+    DECIDED.with_borrow_mut(|decided| {
+        if decided.len() >= DECIDED_LIMIT {
+            decided.clear();
+        }
+        decided.insert(question, found);
+    });
 }
 
 /// After [`SatResult::Sat`], `solver` has the input it found.
@@ -1930,6 +1939,24 @@ mod tests {
             candidate.try_eval_bits(&[min, minus_one], 64),
             Err("verified runtime guard failed".to_string())
         );
+    }
+
+    #[test]
+    fn remembers_a_bounded_number_of_answers() {
+        for value in 0..=DECIDED_LIMIT as u64 {
+            let solver = Solver::new();
+            solver.assert(BV::new_const("x", 32).bvult(BV::from_u64(value, 32)));
+            let expected = if value == 0 {
+                SatResult::Unsat
+            } else {
+                SatResult::Sat
+            };
+            // The second answer comes from memory.
+            assert_eq!(solver_check_likely_sat(&solver), expected);
+            assert!(decided(&solver.get_assertions()).is_some());
+            assert_eq!(solver_check_likely_sat(&solver), expected);
+        }
+        assert!(DECIDED.with_borrow(|decided| decided.len()) <= DECIDED_LIMIT);
     }
 
     #[test]
