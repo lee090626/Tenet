@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.2.1 - 2026-12-23
+
+A patch release for checking promises. Rules, their answers and the generated code are the same as in 7.2.0. No broken promise was reported as holding.
+
+### Fixed
+
+- A broken promise about large rules could be reported as `is not proven` instead of `is broken`, because the search for an input that breaks it stopped too early. It now searches longer and shows the input (#292).
+- A promise that holds could, rarely, fail as `is not proven`, because the time a proof took depended on the promises checked before it. Each promise is now proven on its own (#292).
+
 ## 7.2.0 - 2026-12-23
 
 A minor release for what must stay true between rules: write it in `promises.ax`, and a change to the rules that breaks it does not pass. Rules that built in 7.1.0 build and give the same answers.

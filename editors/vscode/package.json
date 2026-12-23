@@ -2,7 +2,7 @@
   "name": "synthetix-vscode",
   "displayName": "Tenet",
   "description": "Write Tenet rules (.ax) for prices, fees and limits: checked on save, proven with Z3, generated as JS/TS, Rust, Python, Go or WebAssembly.",
-  "version": "7.2.0",
+  "version": "7.2.1",
   "publisher": "synthetix-lang",
   "icon": "images/icon.png",
   "license": "MIT OR Apache-2.0",
