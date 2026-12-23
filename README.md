@@ -2,23 +2,45 @@
 
 English · [한국어](README.ko.md)
 
-> **No implementation code. Just verified contracts.**
+> **A deterministic language for AI agents.**
 
-Tenet turns small calculation rules (prices, fees, splits, limits) into code
-that is **proven correct for every allowed input**, then emits it as an ordinary
-library for JS/TS, Rust, Python or Go, or as WebAssembly.
-
-You write *what* must hold. `tenet` checks the rule, searches for an
-implementation, proves it with the Z3 SMT solver, and generates the code.
+Tenet is a language that AI coding agents write, for the parts of a codebase
+that must always give the same answer: prices, fees, splits, limits. The agent
+writes a rule, `tenet` proves it for **every allowed input** with the Z3 SMT
+solver or refuses it, and the rule becomes an ordinary library for JS/TS, Rust,
+Python or Go, or WebAssembly.
 
 **Status: stable (7.2.3).** The tool works end to end and is released for
-Linux, Windows and macOS. The current focus is keeping
-[promises between rules](docs/writing-specs.md#promises-between-rules) when
-coding agents change them. Whether that pays off is not measured yet; see
+Linux, Windows and macOS. It does not meet all of [its goals](#what-it-is-for)
+yet, and whether it helps agents is not shown: see
 [the experiment](#an-experiment-do-coding-agents-need-this) and
 [What I learned](#what-i-learned).
 
 > **Renamed in 7.0:** Synthetix and the `axiom` command are now **Tenet**: the `tenet` command, `tenet.toml`, `tenet.*` VS Code settings and the npm package `tenet-lang`. During 7.x the old names still work: the `axiom` command (installed by npm), `synthetix.toml`, `synthetix.*` settings and the `synthetix-cli` npm package.
+
+---
+
+## What it is for
+
+1. **Deterministic.** The same input gives the same answer, wherever and
+   whenever it runs. A rule cannot read a clock, a random number, a file or the
+   network.
+2. **Easy for weak models.** A small, cheap model should be able to write a
+   correct rule in a few tries: a small language, one way to write each thing,
+   and errors that say what to change.
+3. **Speed and memory come after that.** They matter, but never at the cost of
+   the first two.
+
+Where it falls short today:
+
+- **A check can depend on the machine.** Promise checks and `tenet diff` stop
+  after 10 seconds of clock time, so a hard one can pass on a fast computer and
+  come back undecided on a slow one. It never passes unproven.
+- **Some errors do not say what to change**, such as the ones for `&&` or a
+  misspelled name.
+- **`tenet check` does not mention `.ax` files that nothing imports**, so an
+  agent can take a file for checked when it was not read.
+- **The weakest model tested is Haiku.** Nothing smaller has been tried.
 
 ---
 
@@ -77,7 +99,8 @@ every `total` and `people` the `need` lines allow, and that no step overflows.
 - **Rules with written answers** (`->` lines): the written answer is lowered to
   AMI, a small bit-vector expression tree, and proven against the rule first. The
   search then looks only for *cheaper* equivalent candidates.
-- **Property-only contracts** (no answer written): the search enumerates
+- **Property-only contracts** (no answer written; the engine keeps these for
+  its own tests, and `.ax` files cannot write one): the search enumerates
   candidates by WASM instruction cost and feeds each Z3 counterexample back as a
   filter (CEGIS). Example: from `ensures result == x *% 8` it finds `x << 3`
   and proves it equal for all 2³² inputs.
@@ -133,6 +156,8 @@ directly? ([benchmarks/agent-eval](benchmarks/agent-eval))
 did not make the errors Tenet prevents (both JS agents noticed the 2⁵³ trap
 and used `BigInt`). The `.ax` route took 1.4–3× the time. Agents learned the
 language from the docs alone and had every rule verified within two minutes.
+Haiku needed 14 tool calls in the first round where plain JS took 2, so the
+language is not yet as easy for a small model as it should be.
 
 A later round asked the same models to change eight working rules that use one
 another, twice per condition. All eight runs were correct again, with no

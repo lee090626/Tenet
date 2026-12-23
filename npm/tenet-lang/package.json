@@ -1,7 +1,7 @@
 {
   "name": "tenet-lang",
   "version": "0.0.0",
-  "description": "Tenet CLI: write price, fee and limit rules in .ax files, prove them with Z3 and generate JS/TS, Rust, Python, Go or WebAssembly.",
+  "description": "Tenet, a deterministic language for AI agents: write price, fee and limit rules in .ax files, prove them with Z3 and generate JS/TS, Rust, Python, Go or WebAssembly.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",

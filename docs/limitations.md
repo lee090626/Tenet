@@ -23,6 +23,12 @@ does not. The language itself is described in
 
 ## Known limitations
 
+- **Promise checks and `tenet diff` depend on the machine's speed.** They stop
+  after 10 seconds of clock time, so a hard promise can be proven on a fast
+  computer and fail as `is not proven` on a slow one. Nothing passes unproven.
+- **Files nothing imports are not checked.** `tenet check` in a project reads
+  the entry file and what it imports, and says nothing about other `.ax` files
+  in the folder. Compare the `files:` count, or check the file by its path.
 - **Bounded search.** Synthesis enumerates candidates up to a budget (default
   50,000 candidates and 64 MiB, adjustable with `--max-candidates`,
   `--max-memory-bytes`, `--timeout-ms`). A result of `NOT_FOUND` means no

@@ -1,5 +1,8 @@
 # Writing specs
 
+Tenet is a deterministic language for AI agents: the same input always gives
+the same answer. This guide is for the agent that writes the rules.
+
 Tenet files (`.ax`) hold two things: **rules** that compute numbers, and
 **pages** that use them. Tenet proves every rule for every allowed input
 before it builds the app.
@@ -38,6 +41,19 @@ base_amount(price, quantity)
 
   always -> price * quantity
 ```
+
+Coming from JS or Python, write these instead:
+
+| Not | Write |
+| --- | --- |
+| `function fee(price) { ... }`, `def fee(price):` | `fee(price)`, then indented lines |
+| `if (price > 100) return 10` | `price > 100 -> 10` |
+| `return price` | `always -> price`, or `else -> price` after conditions |
+| `&&`, <code>&#124;&#124;</code> | `and`, `or` |
+| `==`, `!=` | `is`, `is not` |
+| `%` | `mod` |
+| `const left = total - used` | `left = total - used` |
+| `//` note | `#` note |
 
 - Operators: `+ - * / ( )`, `mod`, `< <= > >=`, `is`, `is not`, `and`, `or`.
 - `min(a, b)` and `max(a, b)` give the smaller and larger value: `-> max(lo, min(price, hi))`.
