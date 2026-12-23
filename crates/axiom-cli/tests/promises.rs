@@ -315,6 +315,37 @@ fn rules_with_records_lists_choices_signs_and_big_numbers() {
     }
 }
 
+/// The rule's comparisons would be read with the promise's sign, so a rule
+/// that turns negative must not slip past a promise written before.
+#[test]
+fn a_rule_and_its_promise_agree_on_negative_numbers() {
+    let low = "refund(x) can be negative\n  need x >= 0\n  need x <= 10\n  always -> x - 20\n";
+    let promise = "from rules: refund\n\npromise p(a)\n  refund(a) >= 1\n";
+    let (ok, text) = checked("turned-negative", low, promise);
+    assert!(!ok && text.contains("refund can be negative"), "{text}");
+    let signed = promise.replace("p(a)", "p(a) can be negative");
+    let (ok, text) = checked("both-negative", low, &signed);
+    assert!(!ok && text.contains("refund(0) is -20"), "{text}");
+    let big = "refund(x)\n  need x <= 10\n  always -> 3000000000 + x\n";
+    let (ok, text) = checked("not-negative", big, &signed);
+    assert!(!ok && text.contains("refund cannot be negative"), "{text}");
+}
+
+/// What a rule needs of `a - b` must not hide the inputs where it is below 0.
+#[test]
+fn a_minus_in_an_input_is_checked_where_the_rule_would_refuse_it() {
+    let rules = "discount(price)\n  need price <= 1000\n  price is 500 -> 501\n  else -> 0\n\npay(x)\n  need x <= 1000\n  always -> x\n";
+    let promise =
+        "from rules: pay, discount\n\npromise p(price)\n  pay(price - discount(price)) <= price\n";
+    let (ok, text) = checked("minus-in-input", rules, promise);
+    assert!(
+        !ok && text.contains("goes below 0\n  for price=500\n  discount(500) is 501"),
+        "{text}"
+    );
+    let (ok, text) = checked("minus-fits", &rules.replace("501", "500"), promise);
+    assert!(ok && text.contains("promise holds: p"), "{text}");
+}
+
 #[test]
 fn rules_that_repeat_are_refused_not_skipped() {
     let rules = "grow(start, years)\n  need start <= 1000\n  need years <= 10\n  value = start\n  repeat years: value + 1\n  promise answer <= 2000\n";

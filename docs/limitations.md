@@ -40,7 +40,8 @@ does not. The language itself is described in
   call`.
 - **Promises are about rules with one answer for fixed inputs.** `promises.ax`
   cannot name a rule that repeats, calls itself or takes a list of any length,
-  and a promise with decimals is not supported. A promise the solver cannot
+  and a promise with decimals is not supported. Rules that can be negative and
+  rules that cannot do not mix in one promise. A promise the solver cannot
   decide in time fails as `is not proven`. `--lean` does not cover promises:
   they rest on Z3.
 - **Some number forms do not mix.** A button passes values only to a rule with

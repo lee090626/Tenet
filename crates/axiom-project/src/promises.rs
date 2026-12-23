@@ -159,6 +159,8 @@ impl Project {
                 path,
                 needs: Vec::new(),
                 calls: Vec::new(),
+                vouching: Vec::new(),
+                signed: signed(&own.contract),
                 differences: Vec::new(),
             }
             .promise(own.contract.clone(), written.line)
@@ -180,12 +182,20 @@ impl Project {
     }
 }
 
+/// Whether the contract's numbers can be negative.
+fn signed(contract: &Contract) -> bool {
+    contract.return_type == Type::I32 || contract.params.iter().any(|param| param.ty == Type::I32)
+}
+
 struct Linking<'a> {
     project: &'a Project,
     path: &'a Path,
     /// What the rules named so far need of the promise's inputs.
     needs: Vec<SpecExpr>,
     calls: Vec<PromiseCall>,
+    /// The needs above that rest on no `-` the promise writes in an input.
+    vouching: Vec<SpecExpr>,
+    signed: bool,
     /// `a >= b` for each `a - b` the promise writes.
     differences: Vec<SpecExpr>,
 }
@@ -213,12 +223,11 @@ impl Linking<'_> {
             .contract;
         // A `need` line with a `-` of its own cannot vouch for that `-`: one
         // that goes below 0 would leave its inputs out of the promise.
-        let mut vouching = Vec::new();
         for need in &written.requires {
             let before = self.differences.len();
             let inlined = self.inline(need)?;
             if self.differences.len() == before {
-                vouching.push(inlined);
+                self.vouching.push(inlined);
             }
         }
         for clause in &written.ensures {
@@ -239,7 +248,6 @@ impl Linking<'_> {
                 unused.name
             ));
         }
-        vouching.extend(self.needs.iter().cloned());
         for need in self.needs {
             if !contract.requires.contains(&need) {
                 contract.requires.push(need);
@@ -258,7 +266,7 @@ impl Linking<'_> {
             );
             let result = SpecExpr::Ident("result".to_string());
             let mut defined = contract.clone();
-            defined.requires = vouching;
+            defined.requires = self.vouching;
             defined.requires_spans = vec![Span { line: 0, column: 0 }; defined.requires.len()];
             defined.ensures = vec![SpecExpr::Binary(
                 BinaryOp::Eq,
@@ -287,10 +295,13 @@ impl Linking<'_> {
             }
             return Ok(expr);
         };
+        let mut subtracts = Vec::with_capacity(args.len());
         let args = args
             .iter()
             .map(|arg| {
+                let before = self.differences.len();
                 let arg = self.inline(arg)?;
+                subtracts.push(self.differences.len() > before);
                 let size = Size::of(&arg);
                 Ok((arg, size))
             })
@@ -321,15 +332,33 @@ impl Linking<'_> {
                 "promises about {name} are not supported yet: it repeats, or takes a list of any length"
             ));
         }
+        // The rule's own comparisons would be read with the promise's sign.
+        if signed(callee) != self.signed {
+            return Err(if self.signed {
+                format!("{name} cannot be negative, so the promise must not say `can be negative`")
+            } else {
+                format!(
+                    "{name} can be negative; write `can be negative` after the promise's inputs"
+                )
+            });
+        }
         let params: Vec<String> = callee.params.iter().map(|p| p.name.clone()).collect();
         let answer = result_body(callee)?;
         for body in callee.requires.iter().chain([answer]) {
             inlined_size(body, &params, &args).check(name)?;
         }
         let args: Vec<SpecExpr> = args.into_iter().map(|(arg, _)| arg).collect();
-        let values = params.into_iter().zip(args.iter().cloned()).collect();
+        let values = params.iter().cloned().zip(args.iter().cloned()).collect();
         for need in &callee.requires {
+            // A need of an input with a `-` cannot vouch for that `-` either.
+            let vouches = !params
+                .iter()
+                .zip(&subtracts)
+                .any(|(param, subtracts)| *subtracts && super::mentions_name(need, param));
             let need = substitute(need, &values);
+            if vouches && !self.vouching.contains(&need) {
+                self.vouching.push(need.clone());
+            }
             if !self.needs.contains(&need) {
                 self.needs.push(need);
             }
