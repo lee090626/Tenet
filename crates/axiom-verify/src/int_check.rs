@@ -1,5 +1,8 @@
-//! A fast first try for unsigned bit-vector queries: the same question in
-//! integer arithmetic, where Z3 handles `*` and `/` together far better.
+//! A fast first try for bit-vector queries: the same question in integer
+//! arithmetic, where Z3 handles `*` and `/` together far better.
+//!
+//! A query with signed operations reads every bit-vector as a signed number
+//! (two's complement), any other query as an unsigned one.
 //!
 //! Sound: each top-level conjunct `A` becomes `exact(A) -> A_int`, where
 //! `exact(A)` says no operation `A`'s value depends on wraps or divides by 0;
@@ -8,7 +11,7 @@
 //! integer values equal the bit-vector values), so integer UNSAT means
 //! bit-vector UNSAT. Any other answer falls back to the bit-vector solver.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use z3::{
     DeclKind, Params, SatResult, Solver,
@@ -36,28 +39,75 @@ pub(crate) fn proves_unsat_within(solver: &Solver, timeout_ms: u32) -> bool {
     for assertion in solver.get_assertions() {
         flatten_and(Dynamic::from_ast(&assertion), &mut conjuncts);
     }
-    let mut lowering = Lowering::default();
-    let mut implications = Vec::new();
-    for conjunct in &conjuncts {
-        lowering.exact.clear();
-        lowering.memo.clear();
-        let Some(Lowered::Bool(int)) = lowering.lower(conjunct) else {
-            return false;
-        };
-        let exact = Bool::and(&lowering.exact);
-        implications.push(exact.implies(&int));
-    }
+    let Some((ranges, implications)) = lower_all(&conjuncts, is_signed(&conjuncts)) else {
+        return false;
+    };
     let int_solver = Solver::new();
     let mut params = Params::new();
     params.set_u32("timeout", timeout_ms);
     int_solver.set_params(&params);
-    for range in &lowering.ranges {
+    for range in &ranges {
         int_solver.assert(range);
     }
     for implication in &implications {
         int_solver.assert(implication);
     }
     int_solver.check() == SatResult::Unsat
+}
+
+/// Whether any part of the query is a signed operation.
+fn is_signed(conjuncts: &[Dynamic]) -> bool {
+    let mut seen = HashSet::new();
+    let mut rest = conjuncts.to_vec();
+    while let Some(expr) = rest.pop() {
+        if !expr.is_app() || !seen.insert(expr.clone()) {
+            continue;
+        }
+        if matches!(
+            expr.decl().kind(),
+            DeclKind::Sleq
+                | DeclKind::Sgeq
+                | DeclKind::Slt
+                | DeclKind::Sgt
+                | DeclKind::Bsdiv
+                | DeclKind::BsdivI
+                | DeclKind::Bsrem
+                | DeclKind::BsremI
+        ) {
+            return true;
+        }
+        rest.extend(expr.children());
+    }
+    false
+}
+
+/// The range of every variable, and `exact(A) -> A_int` for each conjunct `A`.
+/// `None` when an operation has no integer form.
+fn lower_all(conjuncts: &[Dynamic], signed: bool) -> Option<(Vec<Bool>, Vec<Bool>)> {
+    let mut lowering = Lowering {
+        signed,
+        ..Lowering::default()
+    };
+    let mut implications = Vec::new();
+    for conjunct in conjuncts {
+        lowering.exact.clear();
+        lowering.memo.clear();
+        let Lowered::Bool(int) = lowering.lower(conjunct)? else {
+            return None;
+        };
+        implications.push(Bool::and(&lowering.exact).implies(&int));
+    }
+    Some((lowering.ranges, implications))
+}
+
+/// Z3's integer quotient, or remainder when `kind` is one.
+fn divided(kind: DeclKind, left: &Int, right: &Int) -> Int {
+    match kind {
+        DeclKind::Burem | DeclKind::BuremI | DeclKind::Bsrem | DeclKind::BsremI => {
+            left.modulo(right)
+        }
+        _ => left.div(right),
+    }
 }
 
 fn flatten_and(expr: Dynamic, out: &mut Vec<Dynamic>) {
@@ -73,15 +123,17 @@ fn flatten_and(expr: Dynamic, out: &mut Vec<Dynamic>) {
 #[derive(Clone)]
 enum Lowered {
     Bool(Bool),
-    /// An unsigned bit-vector value as an integer.
+    /// A bit-vector value as an integer, signed when [`Lowering::signed`].
     Int(Int),
 }
 
 #[derive(Default)]
 struct Lowering {
+    /// Whether an integer is its bit-vector's signed value.
+    signed: bool,
     /// Bit-vector constants as integers, by name.
     vars: HashMap<String, Int>,
-    /// `0 <= var < 2^width` for each variable.
+    /// Every variable is a value its width can hold.
     ranges: Vec<Bool>,
     /// Exactness conditions of the conjunct being lowered.
     exact: Vec<Bool>,
@@ -90,6 +142,30 @@ struct Lowering {
 }
 
 impl Lowering {
+    /// One more than the largest value a bit-vector of `width` can hold.
+    fn end(&self, width: u32) -> Int {
+        pow2(if self.signed { width - 1 } else { width })
+    }
+
+    /// The least value a bit-vector of `width` can hold.
+    fn least(&self, width: u32) -> Int {
+        if self.signed {
+            self.end(width).unary_minus()
+        } else {
+            Int::from_u64(0)
+        }
+    }
+
+    /// The unsigned value of the bit-vector whose integer is `value`.
+    fn unsigned(&self, value: &Int, width: u32) -> Int {
+        if self.signed {
+            let wrapped = Int::add(&[value, &pow2(width)]);
+            value.lt(Int::from_u64(0)).ite(&wrapped, value)
+        } else {
+            value.clone()
+        }
+    }
+
     fn lower(&mut self, expr: &Dynamic) -> Option<Lowered> {
         let (lowered, exact) = self.lower_apart(expr)?;
         self.exact.push(exact);
@@ -122,7 +198,13 @@ impl Lowering {
                 return None;
             }
             if kind == DeclKind::Bnum {
-                return Some(Lowered::Int(Int::from_u64(bv.as_u64()?)));
+                let value = bv.as_u64()?;
+                return Some(Lowered::Int(if self.signed {
+                    let unused = 64 - width;
+                    Int::from_i64((value << unused) as i64 >> unused)
+                } else {
+                    Int::from_u64(value)
+                }));
             }
             if kind == DeclKind::Uninterpreted && expr.num_children() == 0 {
                 let name = expr.decl().name();
@@ -130,8 +212,8 @@ impl Lowering {
                     Some(var) => var.clone(),
                     None => {
                         let var = Int::new_const(format!("int!{name}"));
-                        self.ranges.push(var.ge(Int::from_u64(0)));
-                        self.ranges.push(var.lt(pow2(width)));
+                        self.ranges.push(var.ge(self.least(width)));
+                        self.ranges.push(var.lt(self.end(width)));
                         self.vars.insert(name, var.clone());
                         var
                     }
@@ -151,26 +233,46 @@ impl Lowering {
                 self.exact.push(condition.ite(&then_exact, &other_exact));
                 return Some(Lowered::Int(condition.ite(&then, &other)));
             }
-            let max = Int::sub(&[pow2(width), Int::from_u64(1)]);
+            let max = Int::sub(&[self.end(width), Int::from_u64(1)]);
             let args = self.ints(expr)?;
-            let value = match kind {
-                DeclKind::Badd => Int::add(&args),
-                DeclKind::Bmul => Int::mul(&args),
-                DeclKind::Bsub if args.len() == 2 => {
-                    self.exact.push(args[0].ge(&args[1]));
+            let value = match (kind, args.as_slice()) {
+                (DeclKind::Badd, _) => Int::add(&args),
+                (DeclKind::Bmul, _) => Int::mul(&args),
+                (DeclKind::Bsub, [left, right]) if !self.signed => {
+                    self.exact.push(left.ge(right));
                     return Some(Lowered::Int(Int::sub(&args)));
                 }
-                DeclKind::Budiv | DeclKind::BudivI if args.len() == 2 => {
-                    self.exact.push(args[1].gt(Int::from_u64(0)));
-                    return Some(Lowered::Int(args[0].div(&args[1])));
+                (DeclKind::Bsub, [_, _]) => Int::sub(&args),
+                (DeclKind::Bneg, [value]) if self.signed => value.unary_minus(),
+                (
+                    DeclKind::Budiv | DeclKind::BudivI | DeclKind::Burem | DeclKind::BuremI,
+                    [left, right],
+                ) => {
+                    self.exact.push(right.gt(Int::from_u64(0)));
+                    if self.signed {
+                        // A negative operand stands for a large number here.
+                        self.exact.push(left.ge(Int::from_u64(0)));
+                    }
+                    return Some(Lowered::Int(divided(kind, left, right)));
                 }
-                DeclKind::Burem | DeclKind::BuremI if args.len() == 2 => {
-                    self.exact.push(args[1].gt(Int::from_u64(0)));
-                    return Some(Lowered::Int(args[0].modulo(&args[1])));
+                // Signed division drops the fraction, and the remainder has the
+                // sign of the left side. Z3's integer remainder is never
+                // negative, which is the same thing for a left side of 0 or more.
+                (
+                    DeclKind::Bsdiv | DeclKind::BsdivI | DeclKind::Bsrem | DeclKind::BsremI,
+                    [left, right],
+                ) if self.signed => {
+                    let zero = Int::from_u64(0);
+                    self.exact.push(right.eq(&zero).not());
+                    let mirrored = divided(kind, &left.unary_minus(), right).unary_minus();
+                    left.ge(&zero).ite(&divided(kind, left, right), &mirrored)
                 }
                 _ => return None,
             };
             self.exact.push(value.le(&max));
+            if self.signed {
+                self.exact.push(value.ge(self.least(width)));
+            }
             return Some(Lowered::Int(value));
         }
         let expr_bool = expr.as_bool()?;
@@ -221,14 +323,28 @@ impl Lowering {
                 }
             }
             DeclKind::Uleq | DeclKind::Ugeq | DeclKind::Ult | DeclKind::Ugt => {
+                let width = expr.nth_child(0)?.as_bv()?.get_size();
+                let args = self.ints(expr)?;
+                let [left, right] = args.as_slice() else {
+                    return None;
+                };
+                let (left, right) = (&self.unsigned(left, width), &self.unsigned(right, width));
+                match kind {
+                    DeclKind::Uleq => left.le(right),
+                    DeclKind::Ugeq => left.ge(right),
+                    DeclKind::Ult => left.lt(right),
+                    _ => left.gt(right),
+                }
+            }
+            DeclKind::Sleq | DeclKind::Sgeq | DeclKind::Slt | DeclKind::Sgt if self.signed => {
                 let args = self.ints(expr)?;
                 let [left, right] = args.as_slice() else {
                     return None;
                 };
                 match kind {
-                    DeclKind::Uleq => left.le(right),
-                    DeclKind::Ugeq => left.ge(right),
-                    DeclKind::Ult => left.lt(right),
+                    DeclKind::Sleq => left.le(right),
+                    DeclKind::Sgeq => left.ge(right),
+                    DeclKind::Slt => left.lt(right),
                     _ => left.gt(right),
                 }
             }
@@ -353,8 +469,7 @@ mod tests {
     fn skips_operations_it_cannot_map() {
         let x = bv("x");
         let solver = Solver::new();
-        solver.assert(x.bvslt(BV::from_u64(0, 32)));
-        solver.assert(x.bvsgt(BV::from_u64(0, 32)));
+        solver.assert(x.bvand(&x).bvult(&x));
         assert!(!proves_unsat(&solver));
     }
 
@@ -385,6 +500,71 @@ mod tests {
         assert_eq!(solver.check(), SatResult::Sat);
     }
 
+    #[test]
+    fn signed_division_agrees_at_every_sign_and_edge() {
+        // With both sides fixed, the integer path must rule out every answer
+        // but the bit-vector one, and never that one.
+        let (x, y) = (bv("x"), bv("y"));
+        let edges = [0, 1, 2, 7, i32::MAX, -1, -2, -7, i32::MIN];
+        let c = |v: i32| BV::from_i64(i64::from(v), 32);
+        for left in edges {
+            for right in edges {
+                let defined = right != 0 && (left, right) != (i32::MIN, -1);
+                for (term, answer) in [
+                    (x.bvsdiv(&y), left.checked_div(right)),
+                    (x.bvsrem(&y), left.checked_rem(right)),
+                ] {
+                    let claims = |fact: Bool| {
+                        let solver = Solver::new();
+                        solver.assert(x.eq(c(left)));
+                        solver.assert(y.eq(c(right)));
+                        solver.assert(y.bvsle(c(i32::MAX)));
+                        solver.assert(&fact);
+                        let claimed = proves_unsat(&solver);
+                        assert!(!claimed || solver.check() == SatResult::Unsat);
+                        claimed
+                    };
+                    if let Some(answer) = answer.filter(|_| defined) {
+                        assert!(claims(term.eq(c(answer)).not()), "{left} {right}");
+                        assert!(!claims(term.eq(c(answer))), "{left} {right}");
+                    } else {
+                        claims(term.eq(c(0)));
+                        claims(term.eq(c(0)).not());
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn proves_signed_facts_and_keeps_signed_wraps() {
+        let (x, y) = (bv("x"), bv("y"));
+        let c = |v: i64| BV::from_i64(v, 32);
+        let within = |v: &BV, limit: i64| [v.bvsge(c(-limit)), v.bvsle(c(limit))];
+        let claims = |facts: &[Bool]| {
+            let solver = Solver::new();
+            for fact in facts {
+                solver.assert(fact);
+            }
+            proves_unsat(&solver)
+        };
+        // x * y / 100 stays within the product's limits.
+        let part = x.bvmul(&y).bvsdiv(c(100));
+        let mut facts = [within(&x, 10_000), within(&y, 100)].concat();
+        facts.push(part.bvsgt(c(10_000)));
+        assert!(claims(&facts));
+        // The largest number plus 1 is negative, and so is minus the smallest.
+        assert!(!claims(&[x.bvsge(c(0)), x.bvadd(c(1)).bvslt(c(0))]));
+        assert!(!claims(&[x.bvslt(c(0)), x.bvneg().bvslt(c(0))]));
+        // -1 is the largest number to an unsigned comparison.
+        assert!(!claims(&[x.bvslt(c(0)), x.bvugt(c(5))]));
+        assert!(claims(&[x.bvslt(c(0)), x.bvult(c(5))]));
+    }
+
+    /// Random queries, and the least number of them the integer path must claim.
+    const QUERIES: usize = 6000;
+    const CLAIMS: usize = 100;
+
     fn xorshift(state: &mut u64) -> u64 {
         *state ^= *state << 13;
         *state ^= *state >> 7;
@@ -404,16 +584,24 @@ mod tests {
         }
         let left = random_term(state, vars, depth - 1);
         let right = random_term(state, vars, depth - 1);
-        match xorshift(state) % 9 {
+        match xorshift(state) % 32 {
             0 => left.bvadd(&right),
             1 => left.bvsub(&right),
             2 => left.bvmul(&right),
             3 => left.bvudiv(&right),
             4 => left.bvurem(&right),
             5 => random_formula(state, vars, depth - 1).ite(&left, &right),
+            // No integer form: the whole query is left to the bit-vector solver.
             6 => left.bvand(&right),
             7 => left.bvor(&right),
-            _ => left.bvxor(&right),
+            8 => left.bvxor(&right),
+            9..=12 => left.bvsdiv(&right),
+            13..=16 => left.bvsrem(&right),
+            17..=18 => left.bvneg(),
+            19..=22 => left.bvudiv(&right),
+            23..=25 => left.bvurem(&right),
+            26..=28 => left.bvadd(&right),
+            _ => left.bvsub(&right),
         }
     }
 
@@ -435,30 +623,12 @@ mod tests {
     fn never_overclaims_unsat_on_random_queries() {
         // Audit probe: every UNSAT claim made by the integer path must be a
         // real bit-vector UNSAT, checked here by the bit-vector solver itself.
-        // Each worker makes every query, so that all see the same random
-        // numbers, and decides its share. Z3 contexts are per thread.
-        const WORKERS: usize = 4;
-        let (decided, claimed, satisfiable) = std::thread::scope(|scope| {
-            let workers: Vec<_> = (0..WORKERS)
-                .map(|worker| scope.spawn(move || decide_random_queries(worker, WORKERS)))
-                .collect();
-            workers
-                .into_iter()
-                .map(|worker| worker.join().unwrap())
-                .fold((0, 0, 0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2))
-        });
-        assert_eq!(decided, 600);
-        eprintln!("int path claimed UNSAT {claimed} times; bit-vector SAT {satisfiable}/600");
-    }
-
-    /// Decides every `workers`th of 600 random queries, from number `worker`:
-    /// how many it decided, the integer path claimed UNSAT, and were SAT.
-    fn decide_random_queries(worker: usize, workers: usize) -> (usize, usize, usize) {
+        // It decides only the claimed queries: the others need no check.
         let mut state = 0x2545_F491_4F6C_DD1D_u64;
         let (x, y) = (bv("x"), bv("y"));
         let vars = [x.clone(), y.clone()];
-        let (mut decided, mut claimed, mut satisfiable) = (0, 0, 0);
-        for case in 0..600 {
+        let mut claimed = 0;
+        for case in 0..QUERIES {
             let solver = Solver::new();
             if xorshift(&mut state).is_multiple_of(2) {
                 let limit = xorshift(&mut state) % 5000;
@@ -467,25 +637,19 @@ mod tests {
             for _ in 0..(1 + xorshift(&mut state) % 3) {
                 solver.assert(random_formula(&mut state, &vars, 3));
             }
-            if case % workers != worker {
-                continue;
-            }
-            decided += 1;
-            let direct = solver.check();
-            if direct == SatResult::Sat {
-                satisfiable += 1;
-            }
-            if proves_unsat(&solver) {
+            if proves_unsat_within(&solver, 100) {
                 claimed += 1;
                 assert_eq!(
-                    direct,
+                    solver.check(),
                     SatResult::Unsat,
                     "case {case}: integer path claimed UNSAT for a satisfiable query: {:?}",
                     solver.get_assertions()
                 );
             }
         }
-        (decided, claimed, satisfiable)
+        eprintln!("int path claimed UNSAT {claimed} of {QUERIES} times");
+        // Claims are what this test checks; without them it says nothing.
+        assert!(claimed >= CLAIMS, "too few claims: {claimed}");
     }
 
     #[test]

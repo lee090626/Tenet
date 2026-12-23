@@ -8,7 +8,7 @@ mod symbolic;
 use axiom_ami::Expr;
 use axiom_parser::{Contract, Span, SpecExpr, Type};
 use z3::{
-    SatResult, Solver,
+    Params, SatResult, Solver,
     ast::{BV, Bool},
 };
 
@@ -142,6 +142,25 @@ fn solver_check(solver: &Solver) -> SatResult {
     }
 }
 
+/// [`solver_check`] for a question whose usual answer is "yes, such an input
+/// exists". The integer try can only answer "no", so finding one comes first.
+fn solver_check_likely_sat(solver: &Solver) -> SatResult {
+    const FIRST_LOOK_MS: u32 = 1000;
+    let limit = |timeout_ms| {
+        let mut params = Params::new();
+        params.set_u32("timeout", timeout_ms);
+        solver.set_params(&params);
+    };
+    limit(FIRST_LOOK_MS);
+    let found = solver.check();
+    // Z3's own default: no limit.
+    limit(u32::MAX);
+    match found {
+        SatResult::Unknown => solver_check(solver),
+        decided => decided,
+    }
+}
+
 /// Checks whether the conjunction of all `requires` clauses has at least one
 /// valid scalar input.
 pub fn check_preconditions(contract: &Contract) -> Result<PreconditionResult, String> {
@@ -167,7 +186,7 @@ pub fn check_preconditions(contract: &Contract) -> Result<PreconditionResult, St
     constrain_bool_parameters(&solver, contract, &args);
     solver.assert(&requires);
 
-    match solver_check(&solver) {
+    match solver_check_likely_sat(&solver) {
         SatResult::Sat => Ok(PreconditionResult::Satisfiable),
         SatResult::Unsat => Ok(PreconditionResult::UnsatisfiablePrecondition),
         SatResult::Unknown => Ok(PreconditionResult::SolverUnknown),
@@ -368,7 +387,7 @@ pub fn check_contract(contract: &Contract) -> Result<ContractCheck, String> {
     constrain_bool_parameters(&solver, contract, &args);
     solver.assert(Bool::and(&[&requires, &ensures]));
 
-    match solver_check(&solver) {
+    match solver_check_likely_sat(&solver) {
         SatResult::Sat if contract.kind == axiom_parser::DeclarationKind::Function => {
             let candidate = match implementation_to_ami(contract) {
                 Ok(candidate) => candidate,
@@ -602,7 +621,7 @@ pub fn verify_compositional(
     )?;
     let caller_solver = solver_with_calls(contract, &args, &calls.constraints);
     caller_solver.assert(&requires);
-    match solver_check(&caller_solver) {
+    match solver_check_likely_sat(&caller_solver) {
         SatResult::Unsat => {
             return Err(
                 "UNSATISFIABLE_PRECONDITION: requires clauses are contradictory".to_string(),
