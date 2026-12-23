@@ -1,5 +1,23 @@
 # Changelog
 
+## 7.2.0 - 2026-12-23
+
+A minor release for what must stay true between rules: write it in `promises.ax`, and a change to the rules that breaks it does not pass. Rules that built in 7.1.0 build and give the same answers.
+
+### Added
+
+- `promises.ax` beside `tenet.toml` holds conditions over the answers of several rules, such as `refund(price, qty, tier, days) <= goods(price, qty, tier)`. `tenet check`, `tenet build` and `tenet dev` prove each one for every input the rules it names accept, and fail when one is broken, covers no input or cannot be decided. A broken promise shows an input that breaks it and what each rule answers. Promises add nothing to the generated code. See "Promises between rules" in `docs/writing-specs.md`, and `docs/limitations.md` for the rules a promise cannot name yet (#289).
+- `tenet check --promises FILE` also checks the rules against another promises file. With the main branch's file, a pull request that deletes or loosens a promise is still held to it (#289).
+- The `--report` JSON of `tenet check` names the promise that failed, with the inputs that break it and the rules' answers (#289).
+
+### Changed
+
+- A file named `promises.ax` beside `tenet.toml` is now read as promises. A project that uses that file for its rules works as before, but one that is there and not used by the project fails the build; rename it.
+
+### Fixed
+
+- The fast integer proof gave up on a rule such as `days <= 3 -> 0` followed by `else -> amount * (days - 3)`, because `days - 3` can go below 0 in the branch not taken. Only the branch taken counts now, so `tenet diff` and promises decide more of these rules (#288).
+
 ## 7.1.0 - 2026-12-22
 
 A minor release for changing rules safely: `tenet diff` shows what a change to a rule changed, and `example` lines keep the answers that must not change. Rules that built in 7.0.0 build and give the same answers, except `repeat` rules with decimals; see Changed.

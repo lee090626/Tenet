@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.2.0 - 2026-12-23
+
+The VS Code extension has no functional changes. The bundled CLI proves promises between rules, written in `promises.ax`, whenever a project is checked; see the main changelog for details.
+
 ## 7.1.0 - 2026-12-22
 
 `example` lines in rules are highlighted, and a wrong one is reported when the rule is checked. The bundled CLI adds `tenet diff`; see the main changelog for details.
