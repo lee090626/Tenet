@@ -74,13 +74,19 @@ pub fn build_rules(tag: &str, rules: &str, emit: &str) -> PathBuf {
     dir
 }
 
+/// Go's build cache, one for all tests: with one each, every test compiled
+/// Go's standard library again. Go lets builds share it at the same time.
+pub fn go_cache() -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join("gocache")
+}
+
 /// Runs `program` in `dir` with `input` on stdin and returns its stdout
 /// lines; panics with stderr if it fails.
 pub fn run_lines(program: &str, args: &[&str], dir: &Path, input: &str) -> Vec<String> {
     let mut child = Command::new(program)
         .args(args)
         .current_dir(dir)
-        .env("GOCACHE", dir.join("gocache"))
+        .env("GOCACHE", go_cache())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
