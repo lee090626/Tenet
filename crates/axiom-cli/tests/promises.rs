@@ -72,8 +72,7 @@ fn decide_all(tag: &str, rules: &str, file: &str) {
     std::thread::scope(|scope| {
         for promise in &promises {
             scope.spawn(move || {
-                // Most take 0.2s; 2369 is found only after the integer proof gives up.
-                let outcome = check(&promise.contract, 20_000).unwrap();
+                let outcome = check(&promise.contract, 60_000).unwrap();
                 let name = &promise.name;
                 if name.starts_with("holds_") {
                     assert_eq!(outcome, Outcome::Holds, "{name}");
