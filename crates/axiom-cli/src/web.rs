@@ -60,6 +60,7 @@ struct ProofCacheOptions {
     timeout: Option<Duration>,
     max_candidates: usize,
     max_memory_bytes: usize,
+    accept_written: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -426,12 +427,16 @@ pub fn dev(config_path: &Path, port: u16, open_browser: bool, once: bool) -> Res
     Ok(())
 }
 
+/// Proves every rule, for a check: the code is not the one a build emits.
 fn compile_contracts(project: &Project) -> Result<Vec<CompiledFunction>, String> {
     let mut cache = VerificationCache::default();
     compile_contracts_with_cache(
         project,
         &mut cache,
-        axiom_synth::SynthesisOptions::default(),
+        axiom_synth::SynthesisOptions {
+            accept_written: true,
+            ..Default::default()
+        },
         VERIFIED_SEMANTICS_VERSION,
     )
 }
@@ -834,6 +839,7 @@ fn proof_cache_key(
             timeout: options.timeout,
             max_candidates: options.max_candidates,
             max_memory_bytes: options.max_memory_bytes,
+            accept_written: options.accept_written,
         },
         dependencies,
     }))

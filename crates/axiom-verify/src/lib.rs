@@ -1,6 +1,6 @@
 //! SMT verification for the initial u32 contract subset.
 
-use std::collections::HashMap;
+use std::{cell::RefCell, collections::HashMap};
 mod lower;
 pub use lower::compare_expr;
 mod symbolic;
@@ -9,7 +9,7 @@ use axiom_ami::Expr;
 use axiom_parser::{Contract, Span, SpecExpr, Type};
 use z3::{
     Params, SatResult, Solver,
-    ast::{BV, Bool},
+    ast::{Ast, BV, Bool},
 };
 
 mod int_check;
@@ -134,31 +134,98 @@ pub enum PreconditionResult {
     SolverUnknown,
 }
 
+thread_local! {
+    /// Questions this thread has decided, and whether an input was found. The
+    /// steps of one proof ask many of them again. Z3 keeps one copy of equal
+    /// expressions, so equal keys are the same question.
+    static DECIDED: RefCell<HashMap<Vec<Bool>, bool>> = RefCell::new(HashMap::new());
+}
+
+fn decided(question: &[Bool]) -> Option<bool> {
+    DECIDED.with_borrow(|decided| decided.get(question).copied())
+}
+
+fn remember(question: Vec<Bool>, answer: SatResult) {
+    let found = match answer {
+        SatResult::Sat => true,
+        SatResult::Unsat => false,
+        SatResult::Unknown => return,
+    };
+    DECIDED.with_borrow_mut(|decided| decided.insert(question, found));
+}
+
+/// After [`SatResult::Sat`], `solver` has the input it found.
 fn solver_check(solver: &Solver) -> SatResult {
-    if int_check::proves_unsat(solver) {
+    let question = solver.get_assertions();
+    if decided(&question) == Some(false) {
+        return SatResult::Unsat;
+    }
+    let answer = if int_check::proves_unsat(solver) {
         SatResult::Unsat
     } else {
         solver.check()
-    }
+    };
+    remember(question, answer);
+    answer
 }
 
-/// [`solver_check`] for a question whose usual answer is "yes, such an input
-/// exists". The integer try can only answer "no", so finding one comes first.
-fn solver_check_likely_sat(solver: &Solver) -> SatResult {
-    const FIRST_LOOK_MS: u32 = 1000;
+/// `solver.check()`, given up after `timeout_ms`.
+fn check_within(solver: &Solver, timeout_ms: u32) -> SatResult {
     let limit = |timeout_ms| {
         let mut params = Params::new();
         params.set_u32("timeout", timeout_ms);
         solver.set_params(&params);
     };
-    limit(FIRST_LOOK_MS);
-    let found = solver.check();
+    limit(timeout_ms);
+    let answer = solver.check();
     // Z3's own default: no limit.
     limit(u32::MAX);
-    match found {
-        SatResult::Unknown => solver_check(solver),
-        decided => decided,
+    answer
+}
+
+const FIRST_LOOK_MS: u32 = 1000;
+
+/// [`solver_check`] for a question whose usual answer is "yes, such an input
+/// exists". The integer try can only answer "no", so finding one comes first.
+/// The input itself is not kept.
+fn solver_check_likely_sat(solver: &Solver) -> SatResult {
+    let question = solver.get_assertions();
+    match decided(&question) {
+        Some(true) => return SatResult::Sat,
+        Some(false) => return SatResult::Unsat,
+        None => {}
     }
+    match check_within(solver, FIRST_LOOK_MS) {
+        SatResult::Unknown => solver_check(solver),
+        answer => {
+            remember(question, answer);
+            answer
+        }
+    }
+}
+
+/// Whether some answer meets `ensures` for one input that `requires` allows.
+/// Trying one is far quicker than leaving the input open. `false` says nothing.
+fn one_input_has_an_answer(
+    contract: &Contract,
+    args: &[BV],
+    requires: &Bool,
+    ensures: &Bool,
+) -> bool {
+    let solver = Solver::new();
+    constrain_bool_parameters(&solver, contract, args);
+    solver.assert(requires);
+    if check_within(&solver, FIRST_LOOK_MS) != SatResult::Sat {
+        return false;
+    }
+    let Ok(values) = model_inputs(&solver, args) else {
+        return false;
+    };
+    for (arg, value) in args.iter().zip(values) {
+        solver.assert(arg.eq(BV::from_u64(value, bits())));
+    }
+    solver.assert(ensures);
+    check_within(&solver, FIRST_LOOK_MS) == SatResult::Sat
 }
 
 /// Checks whether the conjunction of all `requires` clauses has at least one
@@ -206,8 +273,9 @@ fn rule_chain(contract: &Contract) -> Option<&axiom_parser::SpecExpr> {
 /// Finds rules in a `result == (if c1 { .. } else { if c2 { .. } else { .. } })`
 /// chain that no valid input can reach. Returns 1-based rule numbers; the
 /// final default is rule `n + 1`. Returns nothing when the chain uses calls or
-/// cannot be checked in isolation.
-pub fn unreachable_rules(contract: &Contract) -> Vec<usize> {
+/// cannot be checked in isolation. The rules in `examples`, the contract's
+/// [`rule_examples`], are reached by their example.
+pub fn unreachable_rules(contract: &Contract, examples: &[(usize, Vec<u32>, u32)]) -> Vec<usize> {
     let Some(chain) = rule_chain(contract) else {
         return Vec::new();
     };
@@ -222,6 +290,9 @@ pub fn unreachable_rules(contract: &Contract) -> Vec<usize> {
     }
     let mut unreachable = Vec::new();
     for rule in 0..=conditions.len() {
+        if examples.iter().any(|(reached, ..)| *reached == rule + 1) {
+            continue;
+        }
         let mut probe = contract.clone();
         probe.ensures.clear();
         for earlier in &conditions[..rule] {
@@ -387,7 +458,12 @@ pub fn check_contract(contract: &Contract) -> Result<ContractCheck, String> {
     constrain_bool_parameters(&solver, contract, &args);
     solver.assert(Bool::and(&[&requires, &ensures]));
 
-    match solver_check_likely_sat(&solver) {
+    let answer = if one_input_has_an_answer(contract, &args, &requires, &ensures) {
+        SatResult::Sat
+    } else {
+        solver_check_likely_sat(&solver)
+    };
+    match answer {
         SatResult::Sat if contract.kind == axiom_parser::DeclarationKind::Function => {
             let candidate = match implementation_to_ami(contract) {
                 Ok(candidate) => candidate,
@@ -1003,6 +1079,9 @@ fn require_defined_when(
     constraints: &[Bool],
     subject: &str,
 ) -> Result<(), String> {
+    if defined.simplify().as_bool() == Some(true) {
+        return Ok(());
+    }
     let solver = Solver::new();
     constrain_bool_parameters(&solver, contract, args);
     for constraint in constraints {
@@ -1856,11 +1935,17 @@ mod tests {
     #[test]
     fn finds_rules_that_never_apply() {
         let shadowed = parse("f(x)\n  x > 5 -> 1\n  x > 10 -> 2\n  else -> 0\n").unwrap();
-        assert_eq!(unreachable_rules(&shadowed), vec![2]);
+        assert_eq!(
+            unreachable_rules(&shadowed, &rule_examples(&shadowed)),
+            vec![2]
+        );
         let covered = parse("g(x)\n  need x <= 3\n  x <= 3 -> 1\n  else -> 0\n").unwrap();
-        assert_eq!(unreachable_rules(&covered), vec![2]);
+        assert_eq!(
+            unreachable_rules(&covered, &rule_examples(&covered)),
+            vec![2]
+        );
         let fine = parse("h(x, m)\n  x > m -> m\n  else -> x\n").unwrap();
-        assert!(unreachable_rules(&fine).is_empty());
+        assert!(unreachable_rules(&fine, &rule_examples(&fine)).is_empty());
 
         // `(if ..) == result` names the same answer as `result == (if ..)`.
         let mut flipped = shadowed.clone();
@@ -1870,7 +1955,10 @@ mod tests {
             }
         }
         assert_ne!(flipped.ensures, shadowed.ensures);
-        assert_eq!(unreachable_rules(&flipped), vec![2]);
+        assert_eq!(
+            unreachable_rules(&flipped, &rule_examples(&flipped)),
+            vec![2]
+        );
         assert_eq!(rule_examples(&flipped), rule_examples(&shadowed));
     }
 

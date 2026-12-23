@@ -991,13 +991,14 @@ fn read_contract(input: &str) -> Result<axiom_parser::Contract, String> {
 /// Warns about `->` lines that an earlier line always beats, and prints one
 /// example per reachable `->` line so people can compare it with their intent.
 pub(crate) fn print_unreachable_rules(contract: &axiom_parser::Contract) {
-    for rule in axiom_verify::unreachable_rules(contract) {
+    let examples = axiom_verify::rule_examples(contract);
+    for rule in axiom_verify::unreachable_rules(contract, &examples) {
         println!(
             "warning: {}: `->` line {rule} never applies; an earlier line or a `need` line always matches first",
             contract.name
         );
     }
-    for (rule, args, answer) in axiom_verify::rule_examples(contract) {
+    for (rule, args, answer) in examples {
         let args: Vec<String> = args
             .iter()
             .zip(&contract.params)
@@ -1428,6 +1429,7 @@ impl<'a> SynthArgs<'a> {
             timeout: self.timeout,
             max_candidates: self.max_candidates,
             max_memory_bytes: self.max_memory_bytes,
+            accept_written: false,
         }
     }
 
