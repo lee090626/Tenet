@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.2.1 - 2026-12-23
+
+A patch release. The VS Code extension has no functional changes. The bundled CLI shows more often which input breaks a promise; see the main changelog for details.
+
 ## 7.2.0 - 2026-12-23
 
 The VS Code extension has no functional changes. The bundled CLI proves promises between rules, written in `promises.ax`, whenever a project is checked; see the main changelog for details.
