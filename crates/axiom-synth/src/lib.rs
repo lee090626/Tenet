@@ -446,7 +446,7 @@ impl Search<'_> {
         self.first_verified = Some(written);
         self.written_is_first = true;
         let argument_types = argument_types(self.contract);
-        let reads = if has_arrays(self.contract) {
+        let mut reads = if has_arrays(self.contract) {
             array_read_candidates(
                 self.contract,
                 generation_limit,
@@ -456,6 +456,9 @@ impl Search<'_> {
         } else {
             Vec::new()
         };
+        let read_count = reads.len();
+        reads.retain(|read| has_return_type(read, self.contract, &argument_types));
+        reads.sort_by_cached_key(axiom_wasm::instruction_cost);
         let mut probed: Vec<usize> = Vec::new();
         for (index, cost) in BATCH_COST.into_iter().enumerate() {
             // Every batch repeats the reads; cheaper ones go first, and a read
@@ -474,7 +477,7 @@ impl Search<'_> {
                     index,
                     argument_count,
                     generation_limit,
-                    reads.len(),
+                    read_count,
                     &argument_types,
                     &mut probed,
                 )?
@@ -2036,6 +2039,16 @@ mod tests {
         assert_eq!(candidate.eval(&[1]), 0);
         assert_eq!(axiom_wasm::run_with_args(&module, &[0]).unwrap(), 1);
         assert_eq!(axiom_wasm::run_with_args(&module, &[1]).unwrap(), 0);
+    }
+
+    /// An element is a number: `7` must not stand in for `true`.
+    #[test]
+    fn a_bool_answer_is_never_replaced_by_an_array_read() {
+        let contract =
+            parse("contract set(a: [u32; 1]) -> bool { ensures result == (a[0] != 0); }").unwrap();
+        let candidate = synthesize(&contract).unwrap();
+        assert_eq!(candidate.eval(&[7]), 1);
+        assert_eq!(candidate.eval(&[0]), 0);
     }
 
     #[test]
