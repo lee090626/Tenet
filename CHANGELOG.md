@@ -1,5 +1,20 @@
 # Changelog
 
+## 7.2.2 - 2026-12-23
+
+A patch release for speed: `tenet check` is about ten times faster on the rule files in this repository. Rules, their answers and the generated code are the same as in 7.2.1.
+
+### Changed
+
+- `tenet check` stops once a rule's written answer is proven. It no longer looks for cheaper code, which only a build needs (#297).
+- A proof no longer asks the solver the same question again, and an `->` line that an example reaches is no longer checked for being unreachable (#297).
+- Rules that `can be negative` are proven with integer arithmetic first, like other rules. A rule that took 4 seconds now takes well under 1 (#296).
+- When a rule fails, the input shown as an example may differ from the one 7.2.1 showed. Both are real (#297).
+
+### Fixed
+
+- A build could fail on a rule whose answer was already proven, because a cheaper form of it could not be decided or the search ran out of memory budget. The proven answer is now used (#297).
+
 ## 7.2.1 - 2026-12-23
 
 A patch release for checking promises. Rules, their answers and the generated code are the same as in 7.2.0. No broken promise was reported as holding.

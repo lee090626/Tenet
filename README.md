@@ -11,7 +11,7 @@ library for JS/TS, Rust, Python or Go, or as WebAssembly.
 You write *what* must hold. `tenet` checks the rule, searches for an
 implementation, proves it with the Z3 SMT solver, and generates the code.
 
-**Status: stable (7.2.1).** The tool works end to end and is released for
+**Status: stable (7.2.2).** The tool works end to end and is released for
 Linux, Windows and macOS. The current focus is keeping
 [promises between rules](docs/writing-specs.md#promises-between-rules) when
 coding agents change them. Whether that pays off is not measured yet; see
