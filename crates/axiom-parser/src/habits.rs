@@ -52,8 +52,12 @@ pub(crate) fn line(line: &str, rule: &str) -> Option<String> {
         }
         _ if line.starts_with(['{', '}']) => "there are no `{` or `}`; indent the lines of a rule",
         _ if line.starts_with("//") || line.starts_with("/*") => "a note starts with `#`",
+        "need" | "promise" => {
+            "write `need condition` or `promise condition`, with a space after the word"
+        }
+        _ if line.contains("=>") => "write `condition -> value` with `->`; at least is `>=`",
         // A calculation alone, as the last line of a function would be.
-        _ if line.contains(['+', '-', '*', '/', '(']) => {
+        _ if line.contains(['+', '-', '*', '/', '(']) && !line.contains('=') => {
             return Some(format!(
                 "this line says neither when nor what for; if it is the answer, write `else -> {line}`"
             ));
@@ -246,6 +250,8 @@ mod tests {
                 "write `half = price / 2` without `let`",
             ),
             ("  price - count\n", "write `else -> price - count`"),
+            ("  price > 3 => 1\n", "with `->`"),
+            ("  need(price <= 9)\n", "with a space"),
             ("  return price\n", "write the answer as `else -> value`"),
             ("  if (price > 3) {\n", "there is no `if`"),
             (
