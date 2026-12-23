@@ -435,10 +435,29 @@ mod tests {
     fn never_overclaims_unsat_on_random_queries() {
         // Audit probe: every UNSAT claim made by the integer path must be a
         // real bit-vector UNSAT, checked here by the bit-vector solver itself.
+        // Each worker makes every query, so that all see the same random
+        // numbers, and decides its share. Z3 contexts are per thread.
+        const WORKERS: usize = 4;
+        let (decided, claimed, satisfiable) = std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..WORKERS)
+                .map(|worker| scope.spawn(move || decide_random_queries(worker, WORKERS)))
+                .collect();
+            workers
+                .into_iter()
+                .map(|worker| worker.join().unwrap())
+                .fold((0, 0, 0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2))
+        });
+        assert_eq!(decided, 600);
+        eprintln!("int path claimed UNSAT {claimed} times; bit-vector SAT {satisfiable}/600");
+    }
+
+    /// Decides every `workers`th of 600 random queries, from number `worker`:
+    /// how many it decided, the integer path claimed UNSAT, and were SAT.
+    fn decide_random_queries(worker: usize, workers: usize) -> (usize, usize, usize) {
         let mut state = 0x2545_F491_4F6C_DD1D_u64;
         let (x, y) = (bv("x"), bv("y"));
         let vars = [x.clone(), y.clone()];
-        let (mut claimed, mut satisfiable) = (0usize, 0usize);
+        let (mut decided, mut claimed, mut satisfiable) = (0, 0, 0);
         for case in 0..600 {
             let solver = Solver::new();
             if xorshift(&mut state).is_multiple_of(2) {
@@ -448,6 +467,10 @@ mod tests {
             for _ in 0..(1 + xorshift(&mut state) % 3) {
                 solver.assert(random_formula(&mut state, &vars, 3));
             }
+            if case % workers != worker {
+                continue;
+            }
+            decided += 1;
             let direct = solver.check();
             if direct == SatResult::Sat {
                 satisfiable += 1;
@@ -462,7 +485,7 @@ mod tests {
                 );
             }
         }
-        eprintln!("int path claimed UNSAT {claimed} times; bit-vector SAT {satisfiable}/600");
+        (decided, claimed, satisfiable)
     }
 
     #[test]

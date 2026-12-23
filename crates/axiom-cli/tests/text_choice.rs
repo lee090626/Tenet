@@ -49,7 +49,7 @@ fn example_is_proved_and_emits_named_texts() {
     let go = Command::new("go")
         .args(["build", "-o", "/dev/null", "."])
         .current_dir(dir.join("dist"))
-        .env("GOCACHE", dir.join("gocache"))
+        .env("GOCACHE", support::go_cache())
         .output()
         .unwrap();
     assert!(

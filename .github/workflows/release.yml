@@ -7,8 +7,25 @@ on:
     # Publishing stays limited to tags.
     branches:
       - main
+    # Only for main; tags always run. A merge that cannot change the binaries
+    # or the extension must not hold the macOS runners: the merge before a
+    # release did, and the release itself then got none and failed.
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "scripts/**"
+      - "tests/legacy/**"
+      - ".github/workflows/release.yml"
+      - "editors/vscode/**"
+      - "!editors/vscode/package.json"
+      - "!editors/vscode/**/*.md"
     tags:
       - "v*"
+  # GitHub drops a cache nobody read for 7 days; without it a release compiles
+  # Z3 on Windows for 20 minutes.
+  schedule:
+    - cron: "17 18 * * 0,3"
   workflow_dispatch:
 
 permissions:
@@ -34,13 +51,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: heavy
-            args: -E 'test(=int_check::tests::never_overclaims_unsat_on_random_queries) | binary(=example_boundaries)'
-          - shard: rest-1
-            args: -E 'not (test(=int_check::tests::never_overclaims_unsat_on_random_queries) | binary(=example_boundaries))' --partition count:1/2
+          - shard: 1
             doctests: true
-          - shard: rest-2
-            args: -E 'not (test(=int_check::tests::never_overclaims_unsat_on_random_queries) | binary(=example_boundaries))' --partition count:2/2
+          - shard: 2
+          - shard: 3
     steps:
       - uses: actions/checkout@v4
       - name: Restore CI Rust cache
@@ -51,7 +65,7 @@ jobs:
       - name: Install cargo-nextest
         uses: taiki-e/install-action@nextest
       - name: Run tests
-        run: cargo nextest run --locked --workspace ${{ matrix.args }}
+        run: cargo nextest run --locked --workspace --partition slice:${{ matrix.shard }}/3
       - name: Run doctests
         if: matrix.doctests
         run: cargo test --locked --workspace --doc

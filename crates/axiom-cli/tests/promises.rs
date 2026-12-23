@@ -72,7 +72,8 @@ fn decide_all(tag: &str, rules: &str, file: &str) {
     std::thread::scope(|scope| {
         for promise in &promises {
             scope.spawn(move || {
-                let outcome = check(&promise.contract, 60_000).unwrap();
+                // Most take 0.2s; 2369 is found only after the integer proof gives up.
+                let outcome = check(&promise.contract, 20_000).unwrap();
                 let name = &promise.name;
                 if name.starts_with("holds_") {
                     assert_eq!(outcome, Outcome::Holds, "{name}");
@@ -210,6 +211,8 @@ fn both_files_are_checked() {
 
 #[test]
 fn a_promise_that_says_nothing_is_refused() {
+    // What is refused here does not depend on the rule: one that is proven fast.
+    let quick = "goods(price, qty, tier)\n  need price <= 1000\n  need qty >= 1 and qty <= 10\n  need tier <= 2\n  always -> price * (qty + tier)\n";
     let promise =
         |inputs: &str, lines: &str| format!("from rules: goods\n\npromise p({inputs})\n{lines}\n");
     for (tag, source, expected) in [
@@ -270,7 +273,7 @@ fn a_promise_that_says_nothing_is_refused() {
             "is not used by",
         ),
     ] {
-        let dir = project(tag, RULES, &source);
+        let dir = project(tag, quick, &source);
         fs::write(dir.join("main/other.ax"), "f(a)\n  always -> 1\n").unwrap();
         let (ok, text) = axiom(&dir, &["check"]);
         assert!(!ok && text.contains(expected), "{tag}: {text}");

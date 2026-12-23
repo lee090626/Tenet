@@ -25,9 +25,7 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-  # The tests run in three shards so the whole run stays under five minutes:
-  # the two slowest tests (95s and 85s) get their own shard, and the rest are
-  # split in two. Together the shards run every test exactly once.
+  # The tests run in three shards, which together run every test exactly once.
   test:
     name: workspace tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -35,13 +33,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: heavy
-            args: -E 'test(=int_check::tests::never_overclaims_unsat_on_random_queries) | binary(=example_boundaries)'
-          - shard: rest-1
-            args: -E 'not (test(=int_check::tests::never_overclaims_unsat_on_random_queries) | binary(=example_boundaries))' --partition count:1/2
+          - shard: 1
             doctests: true
-          - shard: rest-2
-            args: -E 'not (test(=int_check::tests::never_overclaims_unsat_on_random_queries) | binary(=example_boundaries))' --partition count:2/2
+          - shard: 2
+          - shard: 3
     steps:
       - uses: actions/checkout@v4
       - name: Cache Rust dependencies
@@ -51,11 +46,11 @@ jobs:
           shared-key: test
           # One copy on the default branch, which every branch and PR can read;
           # per-branch copies pushed the repository past its 10GB cache limit.
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 'heavy' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
       - name: Install cargo-nextest
         uses: taiki-e/install-action@nextest
       - name: Run tests
-        run: cargo nextest run --locked --workspace ${{ matrix.args }}
+        run: cargo nextest run --locked --workspace --partition slice:${{ matrix.shard }}/3
       - name: Run doctests
         if: matrix.doctests
         run: cargo test --locked --workspace --doc
