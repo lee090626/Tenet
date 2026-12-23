@@ -5,12 +5,14 @@ mod examples;
 pub mod lexer;
 mod lists;
 pub mod parser;
+mod promises;
 mod recursion;
 mod repeat;
 pub mod simple;
 pub mod typed;
 mod types;
 pub use examples::{Example, examples, split_items};
+pub use promises::{Promise, PromiseFile, has_promises, promise_error, promise_file};
 pub use types::{value_ident, value_text};
 
 pub use ast::*;

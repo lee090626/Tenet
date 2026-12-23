@@ -13,6 +13,9 @@ use axiom_parser::{
     PageElement, RecordDef, Reducer, Span, SpecExpr, Type,
 };
 
+mod promises;
+pub use promises::{LinkedPromise, PROMISES, PromiseCall};
+
 /// The longest chain of rules calling rules (`a` uses `b`, which uses `c`,
 /// ...). Ordering and inlining walk the chain recursively, so it bounds their
 /// stack; the expression limits bound what inlining builds.

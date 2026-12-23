@@ -1,0 +1,61 @@
+# About benchmarks/agent-eval/round1/reference.ax. A name says what is true.
+from rules: income_tax, shipping_fee, card_fee, split_share, late_fee, points_earned, bulk_total, coupon_total, refund_amount, last_installment
+
+promise holds_tax_rises(a, b)
+  need a <= b
+  income_tax(a) <= income_tax(b)
+
+promise holds_earning_more_keeps_more(a, b)
+  need b <= 100000000
+  need a <= b
+  a + income_tax(b) <= b + income_tax(a)
+
+promise holds_tax_within_35_percent(a)
+  need a <= 100000000
+  income_tax(a) <= a * 35 / 100
+
+promise holds_shipping_rises_with_weight(total, a, b)
+  need a <= b
+  shipping_fee(total, a) <= shipping_fee(total, b)
+
+promise holds_card_fee_rises(a, b)
+  need a <= b
+  card_fee(a) <= card_fee(b)
+
+promise broken_card_fee_within_amount(a)
+  card_fee(a) <= a
+
+promise holds_shares_differ_by_1(total, people, a, b)
+  need a <= b
+  split_share(total, people, b) <= split_share(total, people, a) and split_share(total, people, a) <= split_share(total, people, b) + 1
+
+promise holds_late_fee_rises(amount, a, b)
+  need a <= b
+  late_fee(amount, a) <= late_fee(amount, b)
+
+promise holds_points_rise_with_tier(amount, a, b)
+  need a <= b
+  points_earned(amount, a) <= points_earned(amount, b)
+
+promise broken_bulk_total_rises(price, a, b)
+  need a <= b
+  bulk_total(price, a) <= bulk_total(price, b)
+
+promise holds_coupon_never_adds(total, kind, value)
+  coupon_total(total, kind, value) <= total
+
+promise holds_larger_coupon_pays_less(total, a, b)
+  need a <= b
+  coupon_total(total, 2, b) <= coupon_total(total, 2, a)
+
+promise holds_refund_falls(price, days, a, b)
+  need a <= b
+  refund_amount(price, days, b) <= refund_amount(price, days, a)
+
+promise holds_nothing_back_when_used_up(price, days)
+  need days >= 8
+  refund_amount(price, days, days) is 0
+
+promise holds_last_installment_is_largest(total, months)
+  need months >= 1
+  last_installment(total, months) >= total / months

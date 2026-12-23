@@ -209,6 +209,7 @@ fn build_project(
     if compiled.is_empty() {
         return Err("web project must contain at least one contract".to_string());
     }
+    crate::promises::check(project, None)?;
     let mut exports = Vec::with_capacity(compiled.len() * 2);
     // Pages cannot call rules with big numbers, so only TS and Rust get them.
     for function in compiled.iter().filter(|function| !function.contract.wide) {
@@ -337,9 +338,12 @@ fn prove_with_lean(compiled: &[CompiledFunction], dir: &Path) -> Result<(), Stri
     Ok(())
 }
 
-pub fn check(config_path: &Path) -> Result<(), String> {
+/// Proves the project's rules and promises; `promises` is another promises
+/// file the rules must also keep.
+pub fn check(config_path: &Path, promises: Option<&Path>) -> Result<(), String> {
     let project = axiom_project::load(config_path)?;
     let compiled = compile_contracts(&project)?;
+    crate::promises::check(&project, promises)?;
     println!("project: {}", config_path.display());
     println!("target: {}", project.config.target);
     println!("files: {}", project.files.len());
@@ -397,7 +401,7 @@ pub fn dev(config_path: &Path, port: u16, open_browser: bool, once: bool) -> Res
     let watcher_state = Arc::clone(&state);
     let watcher_config = config_path.to_path_buf();
     let watcher_output = output_dir.clone();
-    watched_files.push(config_path.to_path_buf());
+    watch_project_files(&mut watched_files, config_path);
     thread::spawn(move || {
         watch_project(
             watcher_config,
@@ -1451,6 +1455,13 @@ fn proof_json(project: &Project, compiled: &[CompiledFunction]) -> String {
     )
 }
 
+/// The files beside the rules: the project file, and the promises file even
+/// while there is none, so that adding one rebuilds.
+fn watch_project_files(watched_files: &mut Vec<PathBuf>, config_path: &Path) {
+    watched_files.push(config_path.to_path_buf());
+    watched_files.push(config_path.with_file_name(axiom_project::PROMISES));
+}
+
 fn watch_project(
     config_path: PathBuf,
     output_dir: PathBuf,
@@ -1494,7 +1505,7 @@ fn rebuild_if_changed(
         Err(error) => {
             let mut attempted_paths = retained_loader.watch_paths().to_vec();
             attempted_paths.extend(candidate_loader.watch_paths().iter().cloned());
-            attempted_paths.push(config_path.to_path_buf());
+            watch_project_files(&mut attempted_paths, config_path);
             attempted_paths.sort();
             attempted_paths.dedup();
             *watched_files = attempted_paths;
@@ -1504,7 +1515,7 @@ fn rebuild_if_changed(
         }
     };
     *watched_files = project.files.clone();
-    watched_files.push(config_path.to_path_buf());
+    watch_project_files(watched_files, config_path);
     let mut candidate_cache = cache.clone();
     let mut guard = state.lock().expect("dev state lock poisoned");
     match build_project(
@@ -2851,7 +2862,58 @@ const bytes = fs.readFileSync(process.env.AXIOM_TEST_WASM);
                 .iter()
                 .all(|path| watched_files.contains(path))
         );
-        assert_eq!(watched_files.len(), last_good_watch_paths.len() + 1);
+        // malformed-two.ax, and promises.ax, which may still be added.
+        assert_eq!(watched_files.len(), last_good_watch_paths.len() + 2);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn dev_rebuilds_when_the_promises_file_comes_changes_and_goes() {
+        let root = temp_dir("dev-promises");
+        std::fs::create_dir_all(&root).unwrap();
+        let config = root.join("tenet.toml");
+        let promises = root.join("promises.ax");
+        let output_dir = root.join(".synthetix/dev");
+        std::fs::write(&config, "[project]\nentry = \"rules.ax\"\n").unwrap();
+        std::fs::write(
+            root.join("rules.ax"),
+            "fee(a)\n  need a <= 9\n  always -> a + 1\n",
+        )
+        .unwrap();
+        let mut cache = VerificationCache::default();
+        build_with_cache(&config, &output_dir, &mut cache, true).unwrap();
+        let mut watched_files = axiom_project::load(&config).unwrap().files;
+        watch_project_files(&mut watched_files, &config);
+        let mut snapshot = file_snapshot_for(&watched_files);
+        let mut retained_loader = RetainedProjectLoader::default();
+        retained_loader.load(&config).unwrap();
+        let state = Arc::new(Mutex::new(DevState {
+            version: 1,
+            error: None,
+        }));
+        let mut rebuild = || {
+            let rebuilt = rebuild_if_changed(
+                &config,
+                &output_dir,
+                &state,
+                &mut watched_files,
+                &mut snapshot,
+                &mut cache,
+                &mut retained_loader,
+            );
+            (rebuilt, state.lock().unwrap().error.clone())
+        };
+        assert_eq!(rebuild(), (false, None));
+
+        let promise =
+            |limit: u32| format!("from rules: fee\n\npromise p(a)\n  fee(a) <= {limit}\n");
+        std::fs::write(&promises, promise(9)).unwrap();
+        let (rebuilt, error) = rebuild();
+        assert!(rebuilt && error.unwrap().contains("promise p is broken"));
+        std::fs::write(&promises, promise(10)).unwrap();
+        assert_eq!(rebuild(), (true, None));
+        std::fs::remove_file(&promises).unwrap();
+        assert_eq!(rebuild(), (true, None));
         std::fs::remove_dir_all(root).unwrap();
     }
 

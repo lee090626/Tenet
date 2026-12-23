@@ -140,7 +140,7 @@ fn grouped(mut contracts: Vec<Contract>) -> Vec<Rule> {
 }
 
 /// `quote__total`, the rule for one field of a record, as `quote.total`.
-fn dotted(name: &str) -> String {
+pub(crate) fn dotted(name: &str) -> String {
     name.replace("__", ".")
 }
 

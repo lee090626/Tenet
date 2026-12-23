@@ -103,9 +103,11 @@ per_person(10001, 0); // throws RangeError: per_person: input violates a require
 | 페이지 effect (호스트 호출) | **검증 안 됨** | 모든 빌드 보고서에 `UNVERIFIED`로 표시 |
 
 증명이 말해주는 것은 코드가 **규칙**대로 동작한다는 것입니다. 규칙이 의도와 같은지는
-사람이 확인해야 합니다. 두 가지가 도와줍니다. 규칙 안에 `example fee(50000) is 0`처럼 적으면
+사람이 확인해야 합니다. 세 가지가 도와줍니다. 규칙 안에 `example fee(50000) is 0`처럼 적으면
 답이 다를 때 빌드가 실패하고, `tenet diff old.ax new.ax`는 규칙을 고친 뒤 답이 달라진 입력을
-보여주거나 달라진 답이 없음을 증명합니다.
+보여주거나 달라진 답이 없음을 증명합니다. [`promises.ax`](docs/writing-specs.md#promises-between-rules)에는
+"환불은 상품 금액을 넘지 않는다"처럼 규칙 사이에 늘 지켜야 할 것을 적습니다. 에이전트가 규칙을
+어떻게 고치든 어기면 통과하지 못합니다.
 
 ---
 

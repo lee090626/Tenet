@@ -708,6 +708,78 @@ other numbers (`can be negative`, `with big numbers`, decimal places). It is
 also `not compared` when Z3 cannot decide within 10 seconds for the rule;
 `--timeout-ms` changes that.
 
+## Promises between rules
+
+A `promise` line in a rule is about that rule's own answer. To compare the
+answers of several rules, put `promises.ax` beside `tenet.toml`:
+
+<!-- fragment -->
+```
+from rules: goods, refund
+
+# Nobody gets back more than the goods cost.
+promise refund_fits(price, qty, tier, days)
+  refund(price, qty, tier, days) <= goods(price, qty, tier)
+
+promise higher_tier_pays_no_more(price, qty, low, high)
+  need low <= high
+  goods(price, qty, high) <= goods(price, qty, low)
+```
+
+A promise is a name with inputs, then `need` lines and named values if it
+wants them, and last one condition. `tenet check`, `tenet build` and
+`tenet dev` prove every promise after the rules, and fail unless all hold. The
+file holds only promises and `from` lines, and adds nothing to the generated
+code.
+
+**Which inputs it covers.** Every input that all the rules it names accept.
+Do not repeat their `need` lines: a rule that starts to accept `tier` 4 is held
+to the promise for tier 4 too. Write `need` only for what the promise itself
+means, such as `low <= high`, or to keep its own arithmetic
+[in range](#numbers-must-stay-in-range).
+
+A broken promise shows an input that breaks it and what each rule answers:
+
+```text
+error: promises.ax:4: promise refund_fits is broken
+  for price=0, qty=1, tier=3, days=0
+  refund(0, 1, 3, 0) is 1
+  goods(0, 1, 3) is 0
+```
+
+| Result | Means |
+|---|---|
+| `promise holds` | Proven for every input it covers |
+| `is broken` | The input shown breaks it |
+| `covers no input` | Nothing meets its `need` lines and those of its rules |
+| ``has a `-` that goes below 0`` | A `-` written in the promise has no answer for the input shown |
+| `is not proven` | No input was found that breaks it, but the proof did not finish |
+
+Only `promise holds` passes.
+
+### Keeping the promises when the rules change
+
+Whoever changes the rules can change `promises.ax` too, so check a pull
+request against the promises of the main branch:
+
+```bash
+git show origin/main:./promises.ax > main-promises.ax
+tenet check --promises main-promises.ax
+```
+
+`--promises FILE` reads the file as if it were the project's `promises.ax`, and
+the project's own file is checked as well. Deleting or loosening a promise in
+the pull request changes nothing, and neither does renaming a rule it names. To
+change a promise, change it alone in one pull request, and the rules in the
+next.
+
+This protects only what must pass before merging. Make the check required,
+have a person approve changes to `promises.ax` and to the workflow that runs
+the check (`CODEOWNERS`), and give the agent an account of its own.
+
+A rule that is changed to refuse the inputs in question keeps its promises.
+`tenet diff` shows those as `no longer accepted`.
+
 ## Proving with Lean
 
 `tenet build --lean` also writes each rule's proof as a Lean theorem
@@ -759,7 +831,8 @@ tenet build      # static output in dist/
 
 When you change a rule that is already in use, add an `example` line for each
 answer you were told, and run [`tenet diff`](#checking-a-change-to-a-rule)
-against the old version to see that nothing else moved.
+against the old version to see that nothing else moved. What must stay true
+whatever the rules become belongs in [`promises.ax`](#promises-between-rules).
 
 Use `tenet run file.ax -- <inputs>` to try a single rule, and
 `tenet run . --action "Label"` to press one button of a project (see Effects).

@@ -38,6 +38,11 @@ does not. The language itself is described in
   answers on its own (`repeat` in examples/repeat, self-calls in
   examples/recursion), but a rule that calls it fails with `unknown contract
   call`.
+- **Promises are about rules with one answer for fixed inputs.** `promises.ax`
+  cannot name a rule that repeats, calls itself or takes a list of any length,
+  and a promise with decimals is not supported. A promise the solver cannot
+  decide in time fails as `is not proven`. `--lean` does not cover promises:
+  they rest on Z3.
 - **Some number forms do not mix.** A button passes values only to a rule with
   the same decimal places, and a rule uses a rule from another file only with
   the same places; pages calculate only with values that cannot be negative.

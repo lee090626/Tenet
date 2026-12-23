@@ -52,6 +52,7 @@ mod headless;
 mod init;
 mod js;
 mod lean;
+mod promises;
 mod py;
 mod rs;
 #[cfg(test)]
@@ -66,7 +67,7 @@ usage:
   tenet check <contract.ax>
   tenet analyze <contract.ax> [--timeout-ms N] [--report report.json]
   tenet diff <old.ax> <new.ax> [--timeout-ms N]
-  tenet check [--report check.json]
+  tenet check [--promises promises.ax] [--report check.json]
   tenet build <contract.ax> [-o output.wasm] [--report report.json] [--timeout-ms N] [--max-candidates N] [--max-memory-bytes N] [--emit js] [--lean]
   tenet build [--emit js|rust|python|go] [--lean]
   tenet run <contract.ax> [--] [<value>...] [-o output.wasm] [--report report.json] [--timeout-ms N] [--max-candidates N] [--max-memory-bytes N]
@@ -148,15 +149,20 @@ fn new_command(args: &[String]) -> Result<(), String> {
 }
 
 fn check_command(args: &[String]) -> Result<(), String> {
-    let report = match args {
-        [] => None,
-        [flag, path] if flag == "--report" => Some(path),
-        _ => None,
-    };
-    if args.is_empty() || report.is_some() {
+    if args.first().is_none_or(|arg| arg.starts_with("--")) {
+        let (mut report, mut promises) = (None, None);
+        for pair in args.chunks(2) {
+            match pair {
+                [flag, path] if flag == "--report" && report.is_none() => report = Some(path),
+                [flag, path] if flag == "--promises" && promises.is_none() => {
+                    promises = Some(Path::new(path));
+                }
+                _ => return Err(format!("unknown project check option: {}", args.join(" "))),
+            }
+        }
         let config =
             axiom_project::find_config(env::current_dir().map_err(|error| error.to_string())?)?;
-        let result = web::check(&config);
+        let result = web::check(&config, promises);
         if let Some(path) = report {
             fs::write(path, format!("{}\n", check_report(&result)))
                 .map_err(|error| format!("cannot write check report {path}: {error}"))?;
@@ -214,6 +220,31 @@ fn check_report(result: &Result<(), String>) -> serde_json::Value {
                 .collect();
             error["inputs"] = inputs.into();
             error["answer"] = answer.trim_end_matches(')').parse::<i64>().ok().into();
+        }
+    }
+    // `path.ax:N: promise NAME is broken`, then its inputs and the answers.
+    if let Some(name) = first
+        .split_once(": promise ")
+        .and_then(|(_, rest)| rest.split([' ', ':']).next())
+    {
+        error["promise"] = name.into();
+        let value = |text: &str| {
+            text.parse::<i64>()
+                .map_or_else(|_| text.into(), serde_json::Value::from)
+        };
+        let details = || message.lines().skip(1).take_while(|l| l.starts_with("  "));
+        if let Some(inputs) = details().find_map(|l| l.strip_prefix("  for ")) {
+            let inputs: serde_json::Map<_, _> = inputs
+                .split(", ")
+                .filter_map(|pair| pair.split_once('='))
+                .map(|(k, v)| (k.to_string(), value(v)))
+                .collect();
+            error["inputs"] = inputs.into();
+            let answers: serde_json::Map<_, _> = details()
+                .filter_map(|l| l.trim_start().rsplit_once(" is "))
+                .map(|(call, answer)| (call.to_string(), value(answer)))
+                .collect();
+            error["answers"] = answers.into();
         }
     }
     if let Some(hint) = message.lines().find_map(|l| l.strip_prefix("hint: ")) {
@@ -939,6 +970,11 @@ fn synthesize(
 fn read_contract(input: &str) -> Result<axiom_parser::Contract, String> {
     let source =
         fs::read_to_string(input).map_err(|error| format!("cannot read {input}: {error}"))?;
+    if axiom_parser::has_promises(&source) {
+        return Err(format!(
+            "INVALID: {input} holds promises about other files; run `tenet check` in the project folder"
+        ));
+    }
     axiom_parser::simple::check_user_syntax(&source)
         .map_err(|error| format!("INVALID: {error}"))?;
     axiom_parser::parse(&source).map_err(|error| {

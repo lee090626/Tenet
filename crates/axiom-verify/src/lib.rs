@@ -71,6 +71,7 @@ impl Drop for Width {
     }
 }
 pub mod diff;
+pub mod promise;
 pub mod reference;
 pub mod uniqueness;
 

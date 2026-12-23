@@ -1,0 +1,77 @@
+# About benchmarks/agent-eval/round3/reference.ax. A name says what is true.
+from rules: goods, order_total, refund, points, late_fee, first_installment
+
+promise broken_refund_within_paid(price, qty, tier, remote, days)
+  refund(price, qty, tier, days) <= order_total(price, qty, tier, remote)
+
+promise holds_refund_within_paid_9(price, qty, tier, remote, days)
+  refund(price, qty, tier, days) <= order_total(price, qty, tier, remote) + 9
+
+promise holds_refund_within_goods(price, qty, tier, days)
+  refund(price, qty, tier, days) <= goods(price, qty, tier)
+
+promise holds_refund_falls_with_days(price, qty, tier, days, more)
+  need days <= more
+  refund(price, qty, tier, more) <= refund(price, qty, tier, days)
+
+promise holds_higher_tier_goods(price, qty, low, high)
+  need low <= high
+  goods(price, qty, high) <= goods(price, qty, low)
+
+promise broken_higher_tier_total(price, qty, low, high, remote)
+  need low <= high
+  order_total(price, qty, high, remote) <= order_total(price, qty, low, remote)
+
+# The largest difference is 2370, for 928 of 10 million prices and quantities.
+promise broken_higher_tier_total_2369(price, qty, low, high, remote)
+  need low <= high
+  order_total(price, qty, high, remote) <= order_total(price, qty, low, remote) + 2369
+
+promise holds_higher_tier_total_2370(price, qty, low, high, remote)
+  need low <= high
+  order_total(price, qty, high, remote) <= order_total(price, qty, low, remote) + 2370
+
+promise broken_higher_tier_points(price, qty, low, high)
+  need low <= high
+  points(price, qty, high) >= points(price, qty, low)
+
+promise broken_total_rises_with_price(price, more, qty, tier, remote)
+  need price <= more
+  order_total(price, qty, tier, remote) <= order_total(more, qty, tier, remote)
+
+promise holds_total_rises_with_price_3000(price, more, qty, tier, remote)
+  need price <= more
+  order_total(price, qty, tier, remote) <= order_total(more, qty, tier, remote) + 3000
+
+promise holds_remote_costs_2500(price, qty, tier)
+  order_total(price, qty, tier, 1) is order_total(price, qty, tier, 0) + 2500
+
+promise holds_goods_rise_with_qty(price, qty, more, tier)
+  need qty <= more
+  goods(price, qty, tier) <= goods(price, more, tier)
+
+promise holds_one_order_is_not_cheaper(price, a, b, tier)
+  need a <= 100
+  need b <= 100
+  goods(price, a, tier) + goods(price, b, tier) <= goods(price, a + b, tier)
+
+promise holds_points_within_2_percent(price, qty, tier)
+  points(price, qty, tier) * 50 <= goods(price, qty, tier)
+
+promise holds_late_fee_rises_with_days(amount, days, more)
+  need days <= more
+  late_fee(amount, days) <= late_fee(amount, more)
+
+promise holds_late_fee_rises_with_amount(amount, more, days)
+  need amount <= more
+  late_fee(amount, days) <= late_fee(more, days)
+
+promise holds_late_fee_of_parts(a, b, days)
+  need a <= 10000000
+  need b <= 10000000
+  late_fee(a, days) + late_fee(b, days) <= late_fee(a + b, days)
+
+promise holds_installments_cover_amount(amount, months)
+  need amount <= 10000000
+  need months <= 24
+  first_installment(amount, months) * months >= amount

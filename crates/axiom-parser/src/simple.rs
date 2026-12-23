@@ -536,6 +536,40 @@ fn rule_line(
             condition => Some(expr(condition)?),
         };
         let value = value.trim();
+        if value == crate::promises::HOLDS {
+            // The one condition of a promise, both answers on its line. Two
+            // bare numbers are never signed, so a signed 0 is made from an input.
+            let zero = match out[block.name_line - 1].split_once('(') {
+                Some((_, inputs)) if block.signed => {
+                    let input = inputs.split(':').next().unwrap_or_default();
+                    format!("({input} *% 0)")
+                }
+                _ => "0".to_string(),
+            };
+            let answer = format!(
+                "if {} {{ 1 }} else {{ {zero} }}",
+                condition.unwrap_or_default()
+            );
+            // The `need` lines again, where [`check_ranges`] reads them: one
+            // that wraps would leave inputs out of the promise unnoticed.
+            let needs: Vec<String> = out[block.name_line..index]
+                .iter()
+                .filter_map(|line| line.trim().strip_prefix("requires ")?.strip_suffix(';'))
+                .map(|need| format!("({need})"))
+                .collect();
+            let value = if needs.is_empty() {
+                answer
+            } else {
+                format!("if {} {{ {answer} }} else {{ {zero} }}", needs.join(" && "))
+            };
+            block.rules.push(Rule {
+                index,
+                line_no,
+                condition: None,
+                value,
+            });
+            return Ok(());
+        }
         let value = if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
             if block.signed || block.decimals > 0 {
                 return Err(format!(
@@ -593,7 +627,7 @@ fn answer_as_result(text: &str) -> String {
 }
 
 /// Splits `name = value` (a single `=`, not part of `<=` or `>=`).
-fn named_value(line: &str) -> Option<(&str, &str)> {
+pub(crate) fn named_value(line: &str) -> Option<(&str, &str)> {
     if line.contains("->") {
         return None;
     }
