@@ -6,15 +6,21 @@
 
 /// The text outside quotes, so a text answer is never mistaken for code.
 fn code(text: &str) -> String {
+    let mut out = String::new();
     let mut quoted = false;
-    text.chars()
-        .filter(|c| {
-            if *c == '"' {
-                quoted = !quoted;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => quoted = !quoted,
+            // `\"` does not end the text.
+            '\\' if quoted => {
+                chars.next();
             }
-            !quoted && *c != '"'
-        })
-        .collect()
+            _ if !quoted => out.push(c),
+            _ => {}
+        }
+    }
+    out
 }
 
 fn words(text: &str) -> impl Iterator<Item = &str> {
@@ -46,6 +52,12 @@ pub(crate) fn line(line: &str, rule: &str) -> Option<String> {
         }
         _ if line.starts_with(['{', '}']) => "there are no `{` or `}`; indent the lines of a rule",
         _ if line.starts_with("//") || line.starts_with("/*") => "a note starts with `#`",
+        // A calculation alone, as the last line of a function would be.
+        _ if line.contains(['+', '-', '*', '/', '(']) => {
+            return Some(format!(
+                "this line says neither when nor what for; if it is the answer, write `else -> {line}`"
+            ));
+        }
         _ => return None,
     };
     Some(advice.to_string())
@@ -55,10 +67,10 @@ pub(crate) fn line(line: &str, rule: &str) -> Option<String> {
 pub(crate) fn answer(line: &str) -> Option<String> {
     let first = first_word(line);
     let rest = line.strip_prefix(first)?.trim_start();
-    if matches!(first, "let" | "const" | "var")
-        && rest.starts_with(|c: char| c.is_alphabetic())
-        && rest.contains('=')
-    {
+    let names_a_value = rest.split_once('=').is_some_and(|(name, value)| {
+        !value.starts_with('=') && words(name).next() == Some(name.trim())
+    });
+    if matches!(first, "let" | "const" | "var") && names_a_value {
         return Some(format!("write `{rest}` without `{first}`"));
     }
     if !line.contains("->") {
@@ -233,6 +245,7 @@ mod tests {
                 "  let half = price / 2\n  else -> half\n",
                 "write `half = price / 2` without `let`",
             ),
+            ("  price - count\n", "write `else -> price - count`"),
             ("  return price\n", "write the answer as `else -> value`"),
             ("  if (price > 3) {\n", "there is no `if`"),
             (
@@ -255,10 +268,17 @@ mod tests {
     fn a_text_answer_may_hold_any_symbol() {
         let source = "grade(score)\n  score > 90 -> \"A && B == 100% // if?\"\n  else -> \"B\"\n";
         assert!(parse_module(source).is_ok());
+        let source = r#"grade(score)
+  score > 90 -> "say \"50%\" if?"
+  else -> "B"
+"#;
+        assert!(parse_module(source).is_ok());
     }
 
     #[test]
     fn names_that_look_like_other_languages_still_work() {
+        let source = "fee(var, x)\n  need x <= 9\n  var is 1 and x <= 5 -> 2\n  else -> x\n";
+        assert!(parse_module(source).is_ok(), "{:?}", parse_module(source));
         let source = "fee(iffy, returned)\n  need iffy <= 10\n  let_in = iffy + 1\n  iffy > 3 -> let_in\n  else -> returned\n";
         assert!(parse_module(source).is_ok(), "{:?}", parse_module(source));
     }

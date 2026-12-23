@@ -395,7 +395,7 @@ fn unread_files(project: &Project, given: Option<&Path>) -> Result<(), String> {
         .unread_files()?
         .into_iter()
         .filter(|path| Some(path) != given.as_ref())
-        .map(|path| format!("{}: NOT CHECKED: nothing uses this file", shown(&path)))
+        .map(|path| format!("{}: NOT CHECKED: nothing uses its rules", shown(&path)))
         .collect();
     if unread.is_empty() {
         return Ok(());

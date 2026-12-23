@@ -599,7 +599,8 @@ state: {"item":2,"price":42}
 ## When it fails
 
 Every mistake found is listed, each with its line. Fix them all before the next
-run.
+run. In a file with types, lists or `repeat`, mistakes in how a line is written
+come one at a time.
 
 | Message | What to do |
 | --- | --- |
@@ -616,7 +617,7 @@ run.
 | `example ..., but the rule answers ...` | Fix the rule, or the answer written in the `example` line |
 | `UNSATISFIABLE_PRECONDITION` | The `need` lines contradict each other |
 | `a file starts with ...` | Start with a rule's name line, `fee(price)`; there is no `function` or `{` |
-| `NOT CHECKED: nothing uses this file` | An `.ax` file in the project that no `from` line reaches. Import its rules, delete it or move it out of the project folder |
+| `NOT CHECKED: nothing uses its rules` | An `.ax` file in the project that no `from` line reaches. Import its rules, delete it or move it out of the project folder |
 | `an effect line has no body` | Put the lines under a rule or page, or delete them |
 | `effect ... cannot be used in a rule` | Call the effect from a page's `when` line (`x = name(...)`) |
 | `page expressions cannot call name` | Set the value with `x = name(...)` on a `when` line |

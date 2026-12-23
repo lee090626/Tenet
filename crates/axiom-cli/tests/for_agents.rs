@@ -34,12 +34,16 @@ fn a_rule_file_nothing_uses_fails_the_check_and_the_build() {
             ("tenet.toml", CONFIG),
             ("rules.ax", RULE),
             ("lib/tax.ax", "this is not a rule"),
+            (".hidden.ax", "neither is this"),
+            ("OLD.AX", "nor this"),
         ],
     );
     for command in ["check", "build"] {
         let (ok, out) = axiom(&dir, &[command]);
         assert!(!ok, "{out}");
-        assert!(out.contains("tax.ax: NOT CHECKED"), "{out}");
+        for file in ["tax.ax", ".hidden.ax", "OLD.AX"] {
+            assert!(out.contains(&format!("{file}: NOT CHECKED")), "{out}");
+        }
         assert!(out.contains("from name: rule"), "{out}");
         assert!(!out.contains("verified: true"), "{out}");
     }
@@ -77,6 +81,31 @@ fn files_that_belong_to_something_else_are_left_out() {
         !ok && out.contains("main-promises.ax: NOT CHECKED"),
         "{out}"
     );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Types are written out where they are used, so their file is not proven; one
+/// that also holds a rule is, or that rule would look checked.
+#[test]
+fn a_file_of_types_is_used_and_its_rules_still_count() {
+    let types = "type Size = small | large\n";
+    let dir = temp_project(
+        "unread-types",
+        &[
+            ("tenet.toml", CONFIG),
+            (
+                "rules.ax",
+                "from types: Size\n\nfee(size: Size)\n  size is small -> 1\n  else -> 2\n",
+            ),
+            ("types.ax", types),
+        ],
+    );
+    let (ok, out) = axiom(&dir, &["check"]);
+    assert!(ok, "{out}");
+    let with_rule = format!("{types}\nhalf(a)\n  else -> a / 2\n");
+    std::fs::write(dir.join("types.ax"), with_rule).unwrap();
+    let (ok, out) = axiom(&dir, &["check"]);
+    assert!(!ok && out.contains("types.ax: NOT CHECKED"), "{out}");
     std::fs::remove_dir_all(dir).unwrap();
 }
 

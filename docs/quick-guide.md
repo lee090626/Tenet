@@ -22,7 +22,7 @@ its lines are indented, in this order:
 | Line | Meaning |
 |---|---|
 | `need price <= 1000` | Inputs that break this are refused. Give every input a limit |
-| `name = value` | Names a step for the lines below |
+| `name = value` | Names a step for the lines below. All of these come before the first `->` line |
 | `condition -> value` | The first line whose condition holds gives the answer |
 | `else -> value` | The answer for the rest. Always the last answer line, also when it is the only one |
 | `promise answer <= 7500` | Optional: proven for every input |

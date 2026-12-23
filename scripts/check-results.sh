@@ -29,6 +29,11 @@ for config in "$root"/examples/*/tenet.toml "$hard/tenet.toml"; do
   result=passed
   output="$(cd "$folder" && "$cli" check 2>&1)" || result=failed
   echo "== $name: $result"
+  # Failing the same way everywhere is no pass.
+  if [ "$folder" != "$hard" ] && [ "$result" = failed ]; then
+    printf '%s\n' "$output" >&2
+    exit 1
+  fi
   # Paths differ between computers; what was decided must not.
   printf '%s\n' "$output" | tr -d '\r' | grep -v '^project: ' | sed 's/^error: .*promises\.ax:/error: promises.ax:/'
 done

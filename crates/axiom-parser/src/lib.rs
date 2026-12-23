@@ -31,7 +31,7 @@ pub fn parse(input: &str) -> Result<Contract, String> {
             .filter(|contract| contract.kind != DeclarationKind::Extern)
             .collect();
         let [contract] = <[Contract; 1]>::try_from(rules)
-            .map_err(|_| "expected exactly one rule in this file".to_string())?;
+            .map_err(|_| "expected exactly one rule in this file; for a file with several, run `tenet check` without a file name in the folder of its tenet.toml".to_string())?;
         validate_source(&contract, input)?;
         return Ok(contract);
     }
