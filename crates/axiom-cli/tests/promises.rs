@@ -46,7 +46,7 @@ fn project(tag: &str, rules: &str, promises: &str) -> std::path::PathBuf {
         ("tenet.toml", CONFIG),
         ("rules.ax", rules),
         ("promises.ax", promises),
-        ("main/promises.ax", PROMISES),
+        (".main/promises.ax", PROMISES),
     ];
     temp_project(&format!("promises-{tag}"), &files)
 }
@@ -153,7 +153,7 @@ fn a_broken_promise_fails_the_build_and_removes_old_code() {
 fn the_promises_given_hold_whatever_happens_to_the_file() {
     let bad = new_tier_paid_back_too_much();
     let dir = project("given", &bad, PROMISES);
-    let against_main = || axiom(&dir, &["check", "--promises", "main/promises.ax"]);
+    let against_main = || axiom(&dir, &["check", "--promises", ".main/promises.ax"]);
     for (what, promises) in [
         (
             "loosened",
@@ -172,7 +172,7 @@ fn the_promises_given_hold_whatever_happens_to_the_file() {
         assert!(axiom(&dir, &["check"]).0, "{what}: its own file passes");
         let (ok, text) = against_main();
         assert!(
-            !ok && text.contains("main/promises.ax:3: promise refund_fits is broken"),
+            !ok && text.contains(".main/promises.ax:3: promise refund_fits is broken"),
             "{what}: {text}"
         );
     }
@@ -188,13 +188,13 @@ fn the_promises_given_hold_whatever_happens_to_the_file() {
     .unwrap();
     let (ok, text) = against_main();
     assert!(
-        !ok && text.contains("main/promises.ax:1: imported contract not found: refund"),
+        !ok && text.contains(".main/promises.ax:1: imported contract not found: refund"),
         "{text}"
     );
 
     fs::write(dir.join("rules.ax"), RULES).unwrap();
     assert!(against_main().0);
-    fs::write(dir.join("main/promises.ax"), "").unwrap();
+    fs::write(dir.join(".main/promises.ax"), "").unwrap();
     assert!(!against_main().0, "an empty file promises nothing");
     assert!(!axiom(&dir, &["check", "--promises", "none.ax"]).0);
 }
@@ -203,7 +203,7 @@ fn the_promises_given_hold_whatever_happens_to_the_file() {
 fn both_files_are_checked() {
     let own = PROMISES.replace("<= goods", "< goods");
     let dir = project("both", RULES, &own);
-    let (ok, text) = axiom(&dir, &["check", "--promises", "main/promises.ax"]);
+    let (ok, text) = axiom(&dir, &["check", "--promises", ".main/promises.ax"]);
     assert!(!ok && text.contains("promise holds: refund_fits"), "{text}");
     assert!(text.contains("promise refund_fits is broken"), "{text}");
 }
@@ -269,11 +269,14 @@ fn a_promise_that_says_nothing_is_refused() {
         (
             "not-built",
             "from main/other: f\n\npromise p(a)\n  f(a) <= 1\n".to_string(),
-            "is not used by",
+            "main/other.ax: NOT CHECKED",
         ),
     ] {
         let dir = project(tag, quick, &source);
-        fs::write(dir.join("main/other.ax"), "f(a)\n  always -> 1\n").unwrap();
+        if tag == "not-built" {
+            fs::create_dir_all(dir.join("main")).unwrap();
+            fs::write(dir.join("main/other.ax"), "f(a)\n  always -> 1\n").unwrap();
+        }
         let (ok, text) = axiom(&dir, &["check"]);
         assert!(!ok && text.contains(expected), "{tag}: {text}");
         assert!(!text.contains("__"), "{tag}: {text}");

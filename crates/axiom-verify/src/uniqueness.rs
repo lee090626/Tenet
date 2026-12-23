@@ -1,15 +1,14 @@
 //! Output uniqueness of declarative u32 contracts; does not prove totality.
 
-use std::time::{Duration, Instant};
-
 use axiom_parser::{Contract, DeclarationKind, SpecExpr, Type};
 use z3::{
-    Params, SatResult, Solver,
+    Solver,
     ast::{BV, Bool},
 };
 
 use super::{contract_inputs, ensures_to_bool, model_inputs, preconditions_to_bool};
 use crate::symbolic;
+use crate::work::Budget;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResultUniqueness {
@@ -26,12 +25,12 @@ pub enum ResultUniqueness {
 }
 
 /// Checks for two distinct outputs at the same valid input within a shared
-/// solver-time budget. AT_MOST_ONE says nothing about output existence.
+/// budget of about `work_ms` milliseconds of work. AT_MOST_ONE says nothing about output existence.
 pub fn analyze_result_uniqueness(
     contract: &Contract,
-    timeout_ms: u32,
+    work_ms: u32,
 ) -> Result<ResultUniqueness, String> {
-    let started = Instant::now();
+    let budget = Budget::new(work_ms);
     let _width = crate::Width::of(contract);
     axiom_parser::validate(contract)?;
     if contract.kind != DeclarationKind::Contract || contract.return_type != Type::U32 {
@@ -65,7 +64,7 @@ pub fn analyze_result_uniqueness(
         .map(|expr| symbolic::definedness(expr, &contract_inputs(contract, &args, &first), None))
         .collect::<Result<Vec<_>, _>>()?;
     solver.assert(Bool::and(&requires_defined).not());
-    match check(&solver, started, timeout_ms) {
+    match budget.check(&solver) {
         Ok(true) => {
             return Err("requires clause has an unproven array bounds guard".into());
         }
@@ -75,7 +74,7 @@ pub fn analyze_result_uniqueness(
     solver.reset();
     let requires = preconditions_to_bool(contract, &args, &first)?;
     solver.assert(&requires);
-    match check(&solver, started, timeout_ms) {
+    match budget.check(&solver) {
         Ok(false) => return Ok(ResultUniqueness::EmptyDomain),
         Ok(true) => {}
         Err(reason) => return Ok(ResultUniqueness::Unknown { reason }),
@@ -92,7 +91,7 @@ pub fn analyze_result_uniqueness(
     }
     solver.push();
     solver.assert(Bool::and(&ensures_defined).not());
-    match check(&solver, started, timeout_ms) {
+    match budget.check(&solver) {
         Ok(true) => {
             return Err("ensures clause has an unproven array bounds guard".into());
         }
@@ -103,7 +102,7 @@ pub fn analyze_result_uniqueness(
     solver.assert(ensures_to_bool(contract, &args, &first)?);
     solver.assert(ensures_to_bool(contract, &args, &second)?);
     solver.assert(first.ne(&second));
-    match check(&solver, started, timeout_ms) {
+    match budget.check(&solver) {
         Ok(false) => Ok(ResultUniqueness::AtMostOne),
         Ok(true) => {
             let values = model_inputs(&solver, &[first, second])?;
@@ -114,24 +113,6 @@ pub fn analyze_result_uniqueness(
             })
         }
         Err(reason) => Ok(ResultUniqueness::Unknown { reason }),
-    }
-}
-
-/// Whether the solver's assertions are satisfiable, or why Z3 cannot tell.
-fn check(solver: &Solver, started: Instant, timeout_ms: u32) -> Result<bool, String> {
-    let remaining = Duration::from_millis(u64::from(timeout_ms)).checked_sub(started.elapsed());
-    let Some(remaining) = remaining.filter(|value| !value.is_zero()) else {
-        return Err("result analysis time budget exhausted".into());
-    };
-    let mut params = Params::new();
-    params.set_u32("timeout", remaining.as_millis().max(1) as u32);
-    solver.set_params(&params);
-    match solver.check() {
-        SatResult::Sat => Ok(true),
-        SatResult::Unsat => Ok(false),
-        SatResult::Unknown => Err(solver
-            .get_reason_unknown()
-            .unwrap_or_else(|| "solver unknown".into())),
     }
 }
 

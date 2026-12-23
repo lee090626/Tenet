@@ -4,6 +4,7 @@
 //! range is read from the rules and never from the promise, so a rule that
 //! starts to accept more inputs is held to the promise for those too.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -44,6 +45,74 @@ pub struct LinkedPromise {
 }
 
 impl Project {
+    /// The `.ax` files in the project folder whose rules this project does not
+    /// check. A file that only gives types to the others has none. Folders that
+    /// are another project, build output or hidden are left out, and so are
+    /// links.
+    pub fn unread_files(&self) -> Result<Vec<PathBuf>, String> {
+        let root = canonical(&self.config.root)?;
+        let promises = root.join(PROMISES);
+        let mut unread = Vec::new();
+        let mut folders = vec![root.clone()];
+        while let Some(folder) = folders.pop() {
+            let read = |error| format!("cannot read {}: {error}", folder.display());
+            for entry in fs::read_dir(&folder).map_err(read)? {
+                let entry = entry.map_err(read)?;
+                let kind = entry.file_type().map_err(read)?;
+                let path = entry.path();
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if kind.is_dir() {
+                    let skipped = name.starts_with('.')
+                        || matches!(&*name, "dist" | "target" | "node_modules");
+                    if !skipped && super::config_in(&path).is_none() {
+                        folders.push(path);
+                    }
+                } else if kind.is_file()
+                    && path
+                        .extension()
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case("ax"))
+                    && path != promises
+                    && !self.files.contains(&path)
+                {
+                    unread.push(path);
+                }
+            }
+        }
+        if !unread.is_empty() {
+            let named = self.named_files(&root);
+            unread.retain(|path| !(named.contains(path) && holds_no_rule(path, &root)));
+        }
+        unread.sort();
+        Ok(unread)
+    }
+
+    /// Every file the `from` lines of this project reach. One named only for
+    /// its types is not in `files`: its types are written out where it is used.
+    fn named_files(&self, root: &Path) -> HashSet<PathBuf> {
+        let mut named = HashSet::new();
+        let mut left = self.files.clone();
+        left.push(root.join(PROMISES));
+        while let Some(path) = left.pop() {
+            if !named.insert(path.clone()) {
+                continue;
+            }
+            // Read only files the load could read too.
+            if within(root, &path).is_err() {
+                continue;
+            }
+            let Ok(source) = fs::read_to_string(&path) else {
+                continue;
+            };
+            left.extend(
+                axiom_parser::from_files(&source)
+                    .iter()
+                    .filter_map(|file| canonical(&super::from_path(&path, file).ok()?).ok()),
+            );
+        }
+        named
+    }
+
     /// Where the project's promises file is, or would be.
     pub fn promises_path(&self) -> PathBuf {
         self.config.root.join(PROMISES)
@@ -180,6 +249,14 @@ impl Project {
         }
         Ok(promises)
     }
+}
+
+/// Whether the file at `path` reads as one with no rule and no page.
+fn holds_no_rule(path: &Path, root: &Path) -> bool {
+    fs::read_to_string(path).is_ok_and(|source| {
+        parse_at(path, &source, &mut ImportCache::default(), root)
+            .is_ok_and(|module| module.contracts.is_empty() && module.pages.is_empty())
+    })
 }
 
 /// Whether the contract's numbers can be negative.

@@ -3,7 +3,7 @@ base_amount(price, quantity)
   need price <= 10000
   need quantity <= 100
 
-  always -> price * quantity
+  else -> price * quantity
 
 # Sum of four items.
 items_total(a, b, c, d)
@@ -12,7 +12,7 @@ items_total(a, b, c, d)
   need c <= 250000
   need d <= 250000
 
-  always -> a + b + c + d
+  else -> a + b + c + d
 
 # Never go above the cap.
 capped(total, cap)

@@ -4,17 +4,15 @@
 //! The question is about answers alone. It does not prove a rule's `promise`
 //! lines; building the rule does.
 
-use std::time::{Duration, Instant};
-
 use axiom_parser::{Contract, DeclarationKind, Type};
 use z3::{
-    Params, SatResult, Solver,
+    Solver,
     ast::{BV, Bool},
 };
 
 use crate::{
     bits, constrain_bool_parameters, contract_inputs, int_check, model_inputs,
-    preconditions_to_bool, symbolic,
+    preconditions_to_bool, symbolic, work::Budget,
 };
 
 /// Whether an input with some property exists.
@@ -169,9 +167,9 @@ pub fn renamed_types(old: &Contract, new: &Contract) -> Vec<(String, String)> {
     renamed
 }
 
-/// Compares two versions of a rule within `timeout_ms` of solver time. The
+/// Compares two versions of a rule within about `work_ms` milliseconds of work. The
 /// caller has checked that they are not [`incomparable`].
-pub fn compare(old: &Contract, new: &Contract, timeout_ms: u32) -> Result<Comparison, String> {
+pub fn compare(old: &Contract, new: &Contract, work_ms: u32) -> Result<Comparison, String> {
     if let Some(reason) = incomparable(old, new) {
         return Err(reason);
     }
@@ -185,7 +183,7 @@ pub fn compare(old: &Contract, new: &Contract, timeout_ms: u32) -> Result<Compar
     let search = Search {
         rule: old,
         args: &args,
-        deadline: Instant::now() + Duration::from_millis(u64::from(timeout_ms)),
+        budget: Budget::new(work_ms),
     };
     let before = search.version(old)?;
     let after = search.version(new)?;
@@ -232,7 +230,7 @@ struct Version {
 struct Search<'a> {
     rule: &'a Contract,
     args: &'a [BV],
-    deadline: Instant,
+    budget: Budget,
 }
 
 impl Search<'_> {
@@ -292,7 +290,7 @@ impl Search<'_> {
         if int_check::proves_unsat(&solver) {
             return Found::Never;
         }
-        match self.check(&solver, self.deadline) {
+        match self.budget.check(&solver) {
             Ok(false) => return Found::Never,
             Ok(true) => {}
             Err(reason) => return Found::Unknown(reason),
@@ -310,31 +308,13 @@ impl Search<'_> {
         solver
     }
 
-    /// Whether the assertions can hold, or why Z3 cannot tell by `deadline`.
-    fn check(&self, solver: &Solver, deadline: Instant) -> Result<bool, String> {
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err("out of time".into());
-        }
-        let mut params = Params::new();
-        params.set_u32("timeout", left.as_millis().max(1) as u32);
-        solver.set_params(&params);
-        match solver.check() {
-            SatResult::Sat => Ok(true),
-            SatResult::Unsat => Ok(false),
-            SatResult::Unknown => Err(solver
-                .get_reason_unknown()
-                .unwrap_or_else(|| "solver unknown".into())),
-        }
-    }
-
     /// Moves each input in turn as near to 0 as the facts allow, so the input
     /// shown sits on the boundary that changed rather than anywhere past it.
-    /// This only picks a better example: it stops after a short time, and any
+    /// This only picks a better example: it stops after a little work, and any
     /// model it returns meets every fact.
     fn nearest_zero(&self, facts: &[&Bool], found: Solver) -> Solver {
-        const SHRINK: Duration = Duration::from_secs(2);
-        let deadline = self.deadline.min(Instant::now() + SHRINK);
+        const SHRINK_MS: u32 = 2000;
+        let budget = Budget::new(SHRINK_MS);
         let mut best = found;
         let mut limits: Vec<Bool> = Vec::new();
         for (arg, param) in self.args.iter().zip(&self.rule.params) {
@@ -367,7 +347,7 @@ impl Search<'_> {
                     solver.assert(limit);
                 }
                 solver.assert(within(middle));
-                match self.check(&solver, deadline) {
+                match budget.check(&solver) {
                     Ok(true) => {
                         high = distance(&solver).unwrap_or(middle).min(middle);
                         best = solver;

@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 
 use z3::{
-    DeclKind, Params, SatResult, Solver, Tactic,
+    DeclKind, SatResult, Solver, Tactic,
     ast::{Ast, Bool, Dynamic, Int},
 };
 
@@ -27,14 +27,14 @@ fn pow2(width: u32) -> Int {
 }
 
 /// Bounds the integer try; nonlinear integer problems can run without end.
-const TIMEOUT_MS: u32 = 1000;
+const LIMIT_MS: u32 = 1000;
 
 pub(crate) fn proves_unsat(solver: &Solver) -> bool {
-    proves_unsat_within(solver, TIMEOUT_MS)
+    proves_unsat_within(solver, LIMIT_MS)
 }
 
-/// [`proves_unsat`] for a caller with more time to spend.
-pub(crate) fn proves_unsat_within(solver: &Solver, timeout_ms: u32) -> bool {
+/// [`proves_unsat`] for a caller with more work to spend.
+pub(crate) fn proves_unsat_within(solver: &Solver, ms: u32) -> bool {
     let mut conjuncts = Vec::new();
     for assertion in solver.get_assertions() {
         flatten_and(Dynamic::from_ast(&assertion), &mut conjuncts);
@@ -45,9 +45,7 @@ pub(crate) fn proves_unsat_within(solver: &Solver, timeout_ms: u32) -> bool {
     // `Solver::new` first rewrites integers to bit-vectors, which most of
     // these questions do not need.
     let int_solver = Tactic::new("smt").solver();
-    let mut params = Params::new();
-    params.set_u32("timeout", timeout_ms);
-    int_solver.set_params(&params);
+    crate::work::limit(&int_solver, ms);
     for range in &ranges {
         int_solver.assert(range);
     }

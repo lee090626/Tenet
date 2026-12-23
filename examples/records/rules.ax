@@ -22,10 +22,10 @@ quote(price, qty) -> Bill
   need price <= 10000
   need qty <= 100
   goods:
-    always -> price * qty
+    else -> price * qty
     promise answer <= 1000000
   tax:
-    always -> price * qty / 10
+    else -> price * qty / 10
     promise answer <= 100000
   size:
     qty > 10 -> large
@@ -35,7 +35,7 @@ quote(price, qty) -> Bill
 pay(price, qty)
   need price <= 10000
   need qty <= 100
-  always -> quote(price, qty).goods + quote(price, qty).tax
+  else -> quote(price, qty).goods + quote(price, qty).tax
   promise answer >= quote(price, qty).goods
 
 # 무게로 정한 상자 크기(선택형 답)
@@ -56,11 +56,11 @@ delivery(to: Address)
 order_total(order: Order)
   need order.price <= 1000000
   need order.to.zone <= 9
-  always -> order.price + delivery(order.to)
+  else -> order.price + delivery(order.to)
   promise answer >= order.price
 
 # 큰 상자 개수(선택형 목록)
 large_boxes(sizes[n]: Size)
   need n <= 1000
-  always -> sum(sizes)
+  else -> sum(sizes)
   promise answer <= n

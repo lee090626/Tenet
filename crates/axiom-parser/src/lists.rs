@@ -653,7 +653,7 @@ fn split(
                     return Ok(format!("{f}({inner})"));
                 }
                 match answers.as_slice() {
-                    [line] if each && line.starts_with("always") => {
+                    [line] if each && (line.starts_with("always") || line.starts_with("else")) => {
                         let (_, e) = line.split_once("->").unwrap_or_default();
                         Ok(format!("{f}({})", e.trim()))
                     }
@@ -661,7 +661,7 @@ fn split(
                         "line {line_no}: `{f}(answer)` needs an answer that is a list"
                     )),
                     _ => Err(format!(
-                        "line {line_no}: `{f}(answer)` needs one `always -> ...` line"
+                        "line {line_no}: `{f}(answer)` needs one `else -> ...` line"
                     )),
                 }
             })?;
@@ -1164,7 +1164,7 @@ mod tests {
         // Two of each extra unit is not the rule `alloc_sum` proves.
         assert!(
             error(&format!("{rule}  position <= total - sum(total * weights / sum(weights)) -> total * weights / sum(weights) + 2\n  else -> total * weights / sum(weights)\n  promise sum(answer) is total\n"))
-                .contains("needs one `always -> ...` line")
+                .contains("needs one `else -> ...` line")
         );
     }
 
@@ -1250,7 +1250,7 @@ mod tests {
         assert_eq!(rule.folds.len(), 3);
         assert!(
             error("cart(prices[n])\n  need n <= 10\n  prices > 5 -> 1\n  else -> 0\n  promise sum(answer) <= n\n")
-                .contains("one `always")
+                .contains("one `else")
         );
         assert!(
             error("cart(prices[n])\n  need n <= 10\n  always -> sum(prices)\n  promise sum(answer) <= 5\n")

@@ -8,7 +8,7 @@
 use axiom_ami::Expr;
 use axiom_parser::{BinaryOp, Contract, SpecExpr, Type, typed};
 use z3::{
-    Params, SatResult, Solver,
+    SatResult, Solver,
     ast::{BV, Bool},
 };
 
@@ -38,21 +38,22 @@ const SEARCH_TRIES: usize = 2_000_000;
 /// promise that holds.
 const INT_SHARE: u32 = 2;
 
-/// Decides the promise `contract` states, within `timeout_ms` for each proof.
+/// Decides the promise `contract` states, within about `work_ms` milliseconds of
+/// work for each proof.
 ///
 /// On a thread of its own, so in a Z3 context of its own: what Z3 proved
 /// before in a context changes how long the next proof takes, and a promise
 /// would be proven or not depending on which ones were checked before it.
-pub fn check(contract: &Contract, timeout_ms: u32) -> Result<Outcome, String> {
+pub fn check(contract: &Contract, work_ms: u32) -> Result<Outcome, String> {
     std::thread::scope(|scope| {
         scope
-            .spawn(|| check_here(contract, timeout_ms))
+            .spawn(|| check_here(contract, work_ms))
             .join()
             .map_err(|_| "the check stopped unexpectedly".to_string())?
     })
 }
 
-fn check_here(contract: &Contract, timeout_ms: u32) -> Result<Outcome, String> {
+fn check_here(contract: &Contract, work_ms: u32) -> Result<Outcome, String> {
     let _width = Width::of(contract);
     let mut search = Search::new(contract)?;
     // A short search first: it finds nearly every broken promise. The long
@@ -68,7 +69,7 @@ fn check_here(contract: &Contract, timeout_ms: u32) -> Result<Outcome, String> {
     let unused = BV::fresh_const("result", bits());
     let accepts = preconditions_to_bool(contract, &args, &unused)?;
     if !search.accepted_any {
-        match find(contract, &args, &[&accepts], timeout_ms)? {
+        match find(contract, &args, &[&accepts], work_ms)? {
             Found::None => return Ok(Outcome::NoInput),
             Found::At(_) => {}
             Found::Unknown(reason) => {
@@ -81,14 +82,14 @@ fn check_here(contract: &Contract, timeout_ms: u32) -> Result<Outcome, String> {
     let inputs = contract_inputs(contract, &args, &unused);
     let answer = symbolic::value(answer(contract)?, &inputs, Some(&contract.return_type))?;
     let broken = symbolic::as_word(&answer.value)?.eq(BV::from_u64(0, bits()));
-    if proves_none(contract, &args, &[&accepts, &broken], timeout_ms) {
+    if proves_none(contract, &args, &[&accepts, &broken], work_ms) {
         return Ok(Outcome::Holds);
     }
     if let Some(inputs) = search.run(search.tries) {
         return Ok(Outcome::Broken(inputs));
     }
     Ok(
-        match find(contract, &args, &[&accepts, &broken], timeout_ms)? {
+        match find(contract, &args, &[&accepts, &broken], work_ms)? {
             Found::None => Outcome::Holds,
             Found::At(inputs) => Outcome::Broken(search.nearest_zero(inputs)),
             Found::Unknown(reason) => Outcome::Unknown(reason),
@@ -130,29 +131,18 @@ fn solver(contract: &Contract, args: &[BV], facts: &[&Bool]) -> Solver {
     solver
 }
 
-fn proves_none(contract: &Contract, args: &[BV], facts: &[&Bool], timeout_ms: u32) -> bool {
-    int_check::proves_unsat_within(&solver(contract, args, facts), timeout_ms / INT_SHARE)
+fn proves_none(contract: &Contract, args: &[BV], facts: &[&Bool], work_ms: u32) -> bool {
+    int_check::proves_unsat_within(&solver(contract, args, facts), work_ms / INT_SHARE)
 }
 
 /// An input for which every fact holds.
-fn find(
-    contract: &Contract,
-    args: &[BV],
-    facts: &[&Bool],
-    timeout_ms: u32,
-) -> Result<Found, String> {
+fn find(contract: &Contract, args: &[BV], facts: &[&Bool], work_ms: u32) -> Result<Found, String> {
     let solver = solver(contract, args, facts);
-    let mut params = Params::new();
-    params.set_u32("timeout", timeout_ms);
-    solver.set_params(&params);
+    crate::work::limit(&solver, work_ms);
     Ok(match solver.check() {
         SatResult::Unsat => Found::None,
         SatResult::Sat => Found::At(model_inputs(&solver, args)?),
-        SatResult::Unknown => Found::Unknown(
-            solver
-                .get_reason_unknown()
-                .unwrap_or_else(|| "solver unknown".to_string()),
-        ),
+        SatResult::Unknown => Found::Unknown(crate::work::unknown(&solver)),
     })
 }
 

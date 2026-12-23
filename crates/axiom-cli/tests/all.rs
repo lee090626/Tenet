@@ -14,6 +14,7 @@ mod diff;
 mod error_pattern;
 mod example_boundaries;
 mod examples;
+mod for_agents;
 mod go_emit;
 mod group_settle;
 mod init_project;

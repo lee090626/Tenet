@@ -1,7 +1,8 @@
 # Writing specs
 
 Tenet is a deterministic language for AI agents: the same input always gives
-the same answer. This guide is for the agent that writes the rules.
+the same answer. This guide is for the agent that writes the rules. The basics
+fit on one page: [quick-guide.md](quick-guide.md), also printed by `tenet guide`.
 
 Tenet files (`.ax`) hold two things: **rules** that compute numbers, and
 **pages** that use them. Tenet proves every rule for every allowed input
@@ -25,21 +26,21 @@ fit_price(price, min, max)
 | Need | `need condition` | Only inputs that meet this are accepted |
 | Rule | `condition -> value` | If the condition holds, this value is the answer |
 | Name a value | `name = value` | Gives a part of the computation a name; must come before the `->` lines |
-| Otherwise | `else -> value` | The answer when no line above matches; must be last |
-| Only answer | `always -> value` | A rule with one answer and no conditions |
+| Otherwise | `else -> value` | The answer when no line above matches; must be last. A rule with one answer has only this line |
 | Promise | `promise condition` | After the `->` lines: Tenet proves `condition` holds for every allowed input; `answer` is the rule's answer |
 | Example | `example fee(50000) is 0` | A test of the rule with these inputs; see [Examples](#examples) |
 | Note | `# text` | Ignored by the computation |
 
 Rules are read top to bottom; the first one that matches gives the answer.
-A rule with one answer writes `always -> value`:
+A rule with one answer writes only `else -> value` (`always -> value`, the older
+form, means the same):
 
 ```
 base_amount(price, quantity)
   need price <= 10000
   need quantity <= 100
 
-  always -> price * quantity
+  else -> price * quantity
 ```
 
 Coming from JS or Python, write these instead:
@@ -48,7 +49,7 @@ Coming from JS or Python, write these instead:
 | --- | --- |
 | `function fee(price) { ... }`, `def fee(price):` | `fee(price)`, then indented lines |
 | `if (price > 100) return 10` | `price > 100 -> 10` |
-| `return price` | `always -> price`, or `else -> price` after conditions |
+| `return price` | `else -> price` |
 | `&&`, <code>&#124;&#124;</code> | `and`, `or` |
 | `==`, `!=` | `is`, `is not` |
 | `%` | `mod` |
@@ -88,7 +89,7 @@ Add `can be negative` to the name line. Values then go from -2147483648 to
 change(now, before) can be negative
   need now <= 1000000 and now >= 0
   need before <= 1000000 and before >= 0
-  always -> now - before
+  else -> now - before
 ```
 
 Write negative numbers with a minus sign: `-5`, `x < -100`, `-x`. In these
@@ -106,7 +107,7 @@ then go from 0 to 18446744073709551615, or, with `can be negative`, from
 total(price, quantity) with big numbers
   need price <= 1000000000000
   need quantity <= 1000
-  always -> price * quantity
+  else -> price * quantity
 ```
 
 Only these rules use 64-bit numbers, so other rules are proven as fast as
@@ -138,7 +139,7 @@ the same size. Lists used together must have the same size:
 to_pay(paid[3], share[3]) can be negative
   need paid >= 0 and paid <= 1000000
   need share >= 0 and share <= 1000000
-  always -> share - paid
+  else -> share - paid
 ```
 
 A page stores such an answer in a list: `owe = to_pay(paid, share)`.
@@ -165,7 +166,7 @@ What you can write:
 | `sum(prices)`, `sum(paid - share)` | Add up every item (of an item-by-item calculation) | |
 | `min(prices)`, `max(prices)` | Smallest or largest item | `need n >= 1` |
 | `count(prices)` | `n` | |
-| `always -> prices - min(prices)` | An answer per item (a list answer) | |
+| `else -> prices - min(prices)` | An answer per item (a list answer) | |
 | `position` | The item's place in a list answer, from 1 | A list answer |
 | `sum(total * weights / sum(weights))` | A sum of items that use a list's own sum; the inner sum is added up first | Items at least 0 |
 | `need prices <= 100000` | Holds for every item | Keep it apart from lines about `n` or `sum(...)` |
@@ -179,8 +180,8 @@ What a `promise` can prove:
 | `answer <= n * 1000000` | It follows from each item's range: a sum lies between `n` times the smallest and `n` times the largest item; `min` and `max` lie between those, and `min <= every item <= max` |
 | `answer <= sum(paid)` for `sum(paid - share)` | The sum uses only `+`, `-` and `*` of items: `sum(paid - 2 * share + fee)` is `sum(paid) - 2 * sum(share) + n * fee` |
 | `answer <= prices` for a list answer | It holds for every item |
-| `sum(answer) is sum(paid) - sum(share)` | The list answer is one `always -> ...` line; `sum(answer)` (also `min`, `max`) is that line inside `sum(...)` |
-| `sum(answer) <= total`, `sum(answer) >= total - n + 1` | The answer is `always -> total * weights / sum(weights)`, `total` and the weights are at least 0, and for `>=` `need n >= 1`. Shares round down, losing less than 1 each |
+| `sum(answer) is sum(paid) - sum(share)` | The list answer is one `else -> ...` line; `sum(answer)` (also `min`, `max`) is that line inside `sum(...)` |
+| `sum(answer) <= total`, `sum(answer) >= total - n + 1` | The answer is `else -> total * weights / sum(weights)`, `total` and the weights are at least 0, and for `>=` `need n >= 1`. Shares round down, losing less than 1 each |
 | `sum(answer) is total` | The answer is `position <= total - sum(E) -> E + 1` then `else -> E`: the first items get the rest, 1 each. Holds when `0 <= total - sum(E) <= n`; for `E = total * weights / sum(weights)` with `need n >= 1` that is always so (`alloc_sum` in `proofs/lean/Lists.lean`) |
 
 What does not work yet, and what to do instead:
@@ -188,7 +189,7 @@ What does not work yet, and what to do instead:
 | Not yet | Instead |
 |---|---|
 | A promise about `sum(prices / 2)` or `sum(a * b)` of two lists | A promise that follows from the ranges; the failing input may have sums no real list gives |
-| `sum(answer)` with several answer lines (other than the `position` form above) | One `always -> ...` line |
+| `sum(answer)` with several answer lines (other than the `position` form above) | One `else -> ...` line |
 | `total - n + 1` in a rule without `can be negative` when `total` can be below `n` | `need total >= 50` (at least the limit), or `can be negative` |
 | A sum that can pass the number range (`need n <= 1000` and `need prices <= 100000` reach 100000000) | Lower the limit, limit the items with `need`, or add `with big numbers`; the error says when |
 | `prices[1]`, decimals, pages, calling the rule from another rule, `repeat` over a list | |
@@ -269,7 +270,7 @@ down to them:
 ```
 vat(price) with 2 decimals
   need price <= 100000
-  always -> price * 0.1
+  else -> price * 0.1
 ```
 
 `vat(12.50)` is `1.25`. `round(a / b)` rounds half up to the last place
@@ -351,7 +352,7 @@ shipping(size: Size, weight)
 subtotal(order: Order)
   need order.price <= 10000000
   need order.quantity <= 100
-  always -> order.price * order.quantity
+  else -> order.price * order.quantity
 
 total(order: Order, weight)
   need order.price <= 10000000
@@ -597,13 +598,17 @@ state: {"item":2,"price":42}
 
 ## When it fails
 
+Every mistake found is listed, each with its line. Fix them all before the next
+run. In a file with types, lists or `repeat`, mistakes in how a line is written
+come one at a time.
+
 | Message | What to do |
 | --- | --- |
 | `the last line must be else -> value` | Add a final `else -> value` line for when no line above matches |
-| `` `->` needs a condition, `else`, or `always` before it `` | Write `else -> value` after other `->` lines, or `always -> value` for a rule with one answer |
+| `` `->` needs a condition or `else` before it `` | Write `else -> value` |
 | `may go outside 0 to 4294967295` | The error names the expression, the value it can reach and the range of each side. Add the `need` lines it names, lower the limits it names, or add `with big numbers` |
 | `may divide by 0` | Add `need divisor >= 1` |
-| `is not defined for inputs [...]` | A `-` can go below 0 for those inputs; add a `need` line or a condition |
+| `is not defined for inputs ...` | A `-` can go below 0 for those inputs; add a `need` line or a condition |
 | `is a reserved word` | Rename the input |
 | `` a `repeat` rule cannot have decimals yet `` | Drop `with N decimals` and write amounts in the smallest unit, like cents |
 | `has N decimal places but ...` | A button, or a rule from another file, needs the same `with N decimals` |
@@ -611,7 +616,8 @@ state: {"item":2,"price":42}
 | `call-site precondition ... is not established` | The values passed to another rule may break its `need` lines; add `need` lines or a condition |
 | `example ..., but the rule answers ...` | Fix the rule, or the answer written in the `example` line |
 | `UNSATISFIABLE_PRECONDITION` | The `need` lines contradict each other |
-| `old syntax, which is no longer supported` | Rewrite the file in the forms above |
+| `a file starts with ...` | Start with a rule's name line, `fee(price)`; there is no `function` or `{` |
+| `NOT CHECKED: nothing uses its rules` | An `.ax` file in the project that no `from` line reaches. Import its rules, delete it or move it out of the project folder |
 | `an effect line has no body` | Put the lines under a rule or page, or delete them |
 | `effect ... cannot be used in a rule` | Call the effect from a page's `when` line (`x = name(...)`) |
 | `page expressions cannot call name` | Set the value with `x = name(...)` on a `when` line |
@@ -704,7 +710,8 @@ changed: fee
 It also compares the rules of the files its `from` lines name, shown with
 their file, as in `fee (fees.ax)`. An `old.ax` beside the new version reads
 those files as they are now. When they changed too, compare with a checkout of
-the old commit (`git worktree add ../before HEAD`).
+the old commit (`git worktree add ../before HEAD`). Delete `old.ax` when you are
+done: `tenet check` fails on a rule file in the project that nothing uses.
 
 | Result | Means |
 |---|---|
@@ -721,8 +728,9 @@ inputs and answers: whether a `promise` line holds is for `tenet build`.
 A changed rule is `not compared` when it is over lists of any length, repeats
 or calls itself, or when the two versions take a different number of inputs or
 other numbers (`can be negative`, `with big numbers`, decimal places). It is
-also `not compared` when Z3 cannot decide within 10 seconds for the rule;
-`--timeout-ms` changes that.
+also `not compared` when Z3 cannot decide within a fixed amount of work, about
+10 seconds on a fast computer; `--timeout-ms` changes that. Work is counted in
+steps, not by the clock, so every computer gives the same result.
 
 ## Promises between rules
 
@@ -769,7 +777,7 @@ error: promises.ax:4: promise refund_fits is broken
 | `is broken` | The input shown breaks it |
 | `covers no input` | Nothing meets its `need` lines and those of its rules |
 | ``has a `-` that goes below 0`` | A `-` written in the promise has no answer for the input shown |
-| `is not proven` | No input was found that breaks it, but the proof did not finish |
+| `is not proven` | No input was found that breaks it, but the proof needs more work than the limit allows. The limit counts steps, not time |
 
 Only `promise holds` passes.
 
@@ -784,7 +792,8 @@ tenet check --promises main-promises.ax
 ```
 
 `--promises FILE` reads the file as if it were the project's `promises.ax`, and
-the project's own file is checked as well. Deleting or loosening a promise in
+the project's own file is checked as well. Delete the copy afterwards, or keep it
+outside the project: without the option it counts as a file nothing uses. Deleting or loosening a promise in
 the pull request changes nothing, and neither does renaming a rule it names. To
 change a promise, change it alone in one pull request, and the rules in the
 next.
@@ -823,7 +832,7 @@ multiplying by an input can make that too slow. Two things help:
 ```
 fee_first(a, b, rate) with big numbers
   ...
-  always -> fee(a + b, rate) * a / (a + b)
+  else -> fee(a + b, rate) * a / (a + b)
   promise answer <= fee(a + b, rate)
   hint mul_div_le(fee(a + b, rate), a, a + b)
 ```

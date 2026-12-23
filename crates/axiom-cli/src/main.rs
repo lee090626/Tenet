@@ -59,8 +59,12 @@ mod rs;
 mod test_rng;
 mod web;
 
+/// The whole language an agent needs for most rules, on one page.
+const GUIDE: &str = include_str!("../../../docs/quick-guide.md");
+
 const USAGE: &str = "\
 usage:
+  tenet guide
   tenet init [<folder>] [--emit js|rust|python|go]
   tenet new <directory>
   tenet dev [--port N] [--no-open] [--once]
@@ -89,7 +93,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
-            eprintln!("run `tenet --help` for usage");
+            eprintln!("`tenet guide` prints how to write rules, `tenet --help` the commands");
             ExitCode::FAILURE
         }
     }
@@ -97,6 +101,10 @@ fn main() -> ExitCode {
 
 fn run(args: Vec<String>) -> Result<(), String> {
     match args.first().map(String::as_str) {
+        Some("guide") if args.len() == 1 => {
+            print!("{GUIDE}");
+            Ok(())
+        }
         Some("init") => init::init_command(&args[1..]),
         Some("new") => new_command(&args[1..]),
         Some("dev") => dev_command(&args[1..]),
@@ -1466,7 +1474,6 @@ impl<'a> SynthArgs<'a> {
             timeout: self.timeout,
             max_candidates: self.max_candidates,
             max_memory_bytes: self.max_memory_bytes,
-            accept_written: false,
         }
     }
 

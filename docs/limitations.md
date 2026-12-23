@@ -15,7 +15,7 @@ does not. The language itself is described in
   fixed-size lists up to 16 items (`prices[3]`), and text answers. Arithmetic must be provably
   in range (see [writing-specs.md](writing-specs.md)).
 - **Rules:** `need` lines, `condition -> value` lines read top to bottom, and a
-  final `else -> value` (or `always -> value` for a rule with one answer).
+  final `else -> value`.
 - **Web target:** `tenet.toml` projects with pages, state, buttons,
   persisted state with schema migration, effects declared with `effect` (see
   writing-specs.md), and adapters through the application boundary. Start one
@@ -23,16 +23,9 @@ does not. The language itself is described in
 
 ## Known limitations
 
-- **Promise checks and `tenet diff` depend on the machine's speed.** They stop
-  after 10 seconds of clock time, so a hard promise can be proven on a fast
-  computer and fail as `is not proven` on a slow one. Nothing passes unproven.
-- **Files nothing imports are not checked.** `tenet check` in a project reads
-  the entry file and what it imports, and says nothing about other `.ax` files
-  in the folder. Compare the `files:` count, or check the file by its path.
-- **Bounded search.** Synthesis enumerates candidates up to a budget (default
-  50,000 candidates and 64 MiB, adjustable with `--max-candidates`,
-  `--max-memory-bytes`, `--timeout-ms`). A result of `NOT_FOUND` means no
-  candidate within that budget satisfied the rule.
+- **Hard proofs stop at a fixed amount of work.** Promise checks and `tenet
+  diff` count the solver's steps, so they stop at the same point on every
+  computer. A promise that needs more fails as `is not proven`.
 - **The rule decides what is correct.** Tenet proves the app computes
   exactly what the rule says; whether the rule matches your intent is for you
   to read and judge.

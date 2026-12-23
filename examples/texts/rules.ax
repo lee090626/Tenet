@@ -18,5 +18,5 @@ letter(score)
 # 점수로 보너스: 등급을 거쳐 계산
 total(score)
   need score <= 100
-  always -> bonus(letter(score))
+  else -> bonus(letter(score))
   promise answer <= 10

@@ -1207,10 +1207,14 @@ fn verification_order(
                     .map(|span| (span.line, span.column))
                     .unwrap_or((1, 1));
                 return Err(format!(
-                    "{}:{line}:{column}: unknown contract call `{}` in `{}`",
+                    "{}:{line}:{column}: unknown contract call `{}` in `{}`{}",
                     key.0.display(),
                     dependency.call_name,
-                    key.1
+                    key.1,
+                    axiom_parser::unknown_call_hint(
+                        &dependency.call_name,
+                        scope.keys().map(String::as_str)
+                    )
                 ));
             };
             if let Some(cycle_start) = visiting.iter().position(|item| item == target) {

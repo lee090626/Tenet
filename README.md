@@ -33,13 +33,6 @@ yet, and whether it helps agents is not shown: see
 
 Where it falls short today:
 
-- **A check can depend on the machine.** Promise checks and `tenet diff` stop
-  after 10 seconds of clock time, so a hard one can pass on a fast computer and
-  come back undecided on a slow one. It never passes unproven.
-- **Some errors do not say what to change**, such as the ones for `&&` or a
-  misspelled name.
-- **`tenet check` does not mention `.ax` files that nothing imports**, so an
-  agent can take a file for checked when it was not read.
 - **The weakest model tested is Haiku.** Nothing smaller has been tried.
 
 ---
@@ -54,7 +47,7 @@ per_person(total, people)
   need total <= 10000000
   need people >= 1 and people <= 50
   each = up(total / people)
-  always -> up(each / 100) * 100
+  else -> up(each / 100) * 100
 ```
 
 Build it:
@@ -87,18 +80,18 @@ every `total` and `people` the `need` lines allow, and that no step overflows.
  .ax rule ──► axiom-parser ──► contract IR
                                    │
                                    ▼
-                  axiom-synth: cost-ordered candidate search  ◄─┐
-                                   │ candidate (AMI)            │ counterexample
-                                   ▼                            │
-                  axiom-verify: Z3 query  ∃x. candidate(x) ≠ spec(x)
+                  axiom-synth: the answer as the rule writes it
+                                   │ expression (AMI)
+                                   ▼
+                  axiom-verify: Z3 query  ∃x. expression(x) ≠ rule(x)
                                    │ UNSAT = proven for all inputs
                                    ▼
             emitters: WASM (direct binary) · JS/TS · Rust · Python · Go
 ```
 
 - **Rules with written answers** (`->` lines): the written answer is lowered to
-  AMI, a small bit-vector expression tree, and proven against the rule first. The
-  search then looks only for *cheaper* equivalent candidates.
+  AMI, a small bit-vector expression tree, and proven against the rule. The
+  generated code computes that answer as written; nothing rewrites it.
 - **Property-only contracts** (no answer written; the engine keeps these for
   its own tests, and `.ax` files cannot write one): the search enumerates
   candidates by WASM instruction cost and feeds each Z3 counterexample back as a
@@ -113,7 +106,9 @@ every `total` and `people` the `need` lines allow, and that no step overflows.
   of its own step.
 
 The language also has negative numbers, fixed decimals, lists, records, choice
-types, text answers and multi-file modules. See [writing specs](docs/writing-specs.md).
+types, text answers and multi-file modules. Agents
+start with the [one-page guide](docs/quick-guide.md) (`tenet guide` prints it);
+[writing specs](docs/writing-specs.md) has everything.
 
 ---
 
@@ -163,6 +158,12 @@ A later round asked the same models to change eight working rules that use one
 another, twice per condition. All eight runs were correct again, with no
 regressions either way, and `.ax` took 1.5–3× the time.
 
+A fourth round measured only how easily Haiku writes the first task's rules,
+before and after the errors, the guide and `tenet guide` were improved. With no
+guide in hand, failed runs of `tenet` fell from about 10 to 3 per attempt; with
+one, there were almost none before either. Three runs per condition, on tasks
+the improvements were made from.
+
 What this does not measure: ambiguous or wrong specs, large codebases, and the
 cost of human review. If formal rules pay off, it is there.
 
@@ -195,7 +196,7 @@ crates/
   axiom-parser/      .ax lexer, parser, type checks, range analysis
   axiom-ami/         AMI expression tree and evaluator
   axiom-verify/      SMT encoding, Z3 proofs, reference evaluator
-  axiom-synth/       cost-ordered search with counterexample feedback
+  axiom-synth/       the expression to emit; search for property-only contracts
   axiom-wasm/        direct WASM binary emission and wasmi runtime
   axiom-project/     multi-file projects, imports, linking
   axiom-application/ application values and the boundary into verified WASM

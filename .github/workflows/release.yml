@@ -248,6 +248,12 @@ jobs:
             > "$evidence/v6-release-smoke.log" 2>&1
           cat "$evidence/v6-release-smoke.log"
           printf '%s\n' "- v6 array/loop/modular WASM and static effect smoke: PASS" >> "$evidence/summary.md"
+      - name: Record check results
+        if: ${{ !matrix.cross }}
+        shell: bash
+        run: |
+          cli="$(pwd -P)/target/${{ matrix.target }}/release/tenet"
+          bash scripts/check-results.sh "$cli" > "$RUNNER_TEMP/native-cli-evidence/check-results.txt"
       - name: Publish native CLI summary
         if: always()
         shell: bash
@@ -282,6 +288,22 @@ jobs:
         with:
           name: cli-${{ matrix.platform }}
           path: release/*
+
+  # A rule that passes on one computer must pass on all of them.
+  same-results:
+    name: Same check results everywhere
+    needs: build-cli
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-cli-*
+          path: evidence
+      - name: Compare with Linux
+        run: |
+          cat evidence/native-cli-linux-x64/check-results.txt
+          diff evidence/native-cli-linux-x64/check-results.txt evidence/native-cli-win32-x64/check-results.txt
+          diff evidence/native-cli-linux-x64/check-results.txt evidence/native-cli-darwin-x64/check-results.txt
 
   package-vsix:
     name: Package VSCode extension
@@ -319,7 +341,7 @@ jobs:
   publish-npm:
     name: Publish npm packages
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [test, build-cli]
+    needs: [test, build-cli, same-results]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -352,7 +374,7 @@ jobs:
   publish-openvsx:
     name: Publish to Open VSX
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [test, package-vsix]
+    needs: [test, package-vsix, same-results]
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -372,7 +394,7 @@ jobs:
   create-release:
     name: Create GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [test, build-cli, package-vsix]
+    needs: [test, build-cli, package-vsix, same-results]
     runs-on: ubuntu-latest
     permissions:
       contents: write
