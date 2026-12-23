@@ -1,6 +1,6 @@
 # 설계안: 약속 파일 (1단계)
 
-상태: 방향 확정, 증명 방법 시험 완료, 구현함(다음 릴리스). 2026-12-23. 사용법은 [writing-specs.md](../writing-specs.md#promises-between-rules).
+상태: 방향 확정, 증명 방법 시험 완료, 7.2.0에서 구현함. 2026-12-23. 사용법은 [writing-specs.md](../writing-specs.md#promises-between-rules).
 
 ## 목표
 
