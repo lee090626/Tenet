@@ -1,0 +1,95 @@
+shipping_fee(subtotal, weight) with big numbers
+  need subtotal >= 0
+  need subtotal <= 10000000
+  need weight >= 0
+  need weight <= 30000
+  subtotal >= 50000 -> 0
+  weight <= 2000 -> 3000
+  else -> 3000 + 500 * ((weight - 2000 + 999) / 1000)
+
+card_fee(amount) with big numbers
+  need amount >= 0
+  need amount <= 100000000
+  amount is 0 -> 0
+  (amount * 25 + 500) / 1000 < 100 -> 100
+  (amount * 25 + 500) / 1000 > 5000 -> 5000
+  else -> (amount * 25 + 500) / 1000
+
+income_tax(income) with big numbers
+  need income >= 0
+  need income <= 100000000
+  income <= 12000000 -> 6 * income / 100
+  income <= 46000000 -> (72000000 + 15 * (income - 12000000)) / 100
+  income <= 88000000 -> (582000000 + 24 * (income - 46000000)) / 100
+  else -> (1590000000 + 35 * (income - 88000000)) / 100
+
+split_share(total, people, position) with big numbers
+  need total >= 0
+  need total <= 10000000
+  need people >= 1
+  need people <= 100
+  need position >= 1
+  need position <= people
+  total - (total / people) * people >= position -> total / people + 1
+  else -> total / people
+
+late_fee(amount, days_late) with big numbers
+  need amount >= 0
+  need amount <= 10000000
+  need days_late >= 0
+  need days_late <= 3650
+  days_late <= 3 -> 0
+  days_late >= 33 -> amount * 30 / 100
+  else -> amount * (days_late - 3) / 100
+
+points_earned(amount, tier) with big numbers
+  need amount >= 0
+  need amount <= 50000000
+  need tier >= 0
+  need tier <= 2
+  tier is 0 -> (amount / 1000 * 1000) / 100
+  tier is 1 -> (amount / 1000 * 1000) * 2 / 100
+  amount >= 100000 -> (amount / 1000 * 1000) * 5 / 100 + 500
+  else -> (amount / 1000 * 1000) * 5 / 100
+
+bulk_total(unit_price, qty) with big numbers
+  need unit_price >= 0
+  need unit_price <= 100000
+  need qty >= 0
+  need qty <= 400
+  qty >= 100 -> (unit_price * qty * 85 + 50) / 100
+  qty >= 50 -> (unit_price * qty * 90 + 50) / 100
+  qty >= 10 -> (unit_price * qty * 95 + 50) / 100
+  else -> unit_price * qty
+
+coupon_total(subtotal, kind, value) with big numbers
+  need subtotal >= 0
+  need subtotal <= 10000000
+  need value >= 0
+  need value <= 10000000
+  need kind >= 0
+  need kind <= 2
+  need kind is 0 or kind is 1 or (value >= 1 and value <= 90)
+  kind is 0 -> subtotal
+  kind is 1 and subtotal >= 10000 and value <= subtotal -> subtotal - value
+  kind is 1 and subtotal >= 10000 -> 0
+  kind is 2 and value <= 90 and subtotal * value / 100 >= 20000 -> subtotal - 20000
+  kind is 2 and value <= 90 -> subtotal - subtotal * value / 100
+  else -> subtotal
+
+refund_amount(price, total_days, used_days) with big numbers
+  need price >= 0
+  need price <= 10000000
+  need total_days >= 1
+  need total_days <= 366
+  need used_days >= 0
+  need used_days <= total_days
+  used_days <= 7 -> price
+  else -> price - (2 * price * used_days + total_days) / (2 * total_days)
+
+last_installment(total, months) with big numbers
+  need total >= 0
+  need total <= 100000000
+  need months >= 1
+  need months <= 36
+  always -> total - (months - 1) * ((total / months) / 10 * 10)

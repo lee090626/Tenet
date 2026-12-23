@@ -1,0 +1,76 @@
+# Money-calculation rules (KRW, whole numbers). Invalid inputs are refused.
+
+shipping_fee(subtotal, weight)
+  need subtotal <= 10000000
+  need weight <= 30000
+  subtotal >= 50000 -> 0
+  weight > 2000 -> 3000 + 500 * up((weight - 2000) / 1000)
+  else -> 3000
+
+card_fee(amount)
+  need amount <= 100000000
+  amount is 0 -> 0
+  else -> min(5000, max(100, round(amount * 25 / 1000)))
+
+income_tax(income)
+  need income <= 100000000
+  income <= 12000000 -> income * 6 / 100
+  income <= 46000000 -> (72000000 + (income - 12000000) * 15) / 100
+  income <= 88000000 -> (582000000 + (income - 46000000) * 24) / 100
+  else -> (1590000000 + (income - 88000000) * 35) / 100
+
+split_share(total, people, position)
+  need total <= 10000000
+  need people >= 1 and people <= 100
+  need position >= 1 and position <= people
+  base = total / people
+  extra = total mod people
+  position <= extra -> base + 1
+  else -> base
+
+late_fee(amount, days_late)
+  need amount <= 10000000
+  need days_late <= 3650
+  days_late <= 3 -> 0
+  else -> min(amount * min(days_late - 3, 30) / 100, amount * 30 / 100)
+
+points_earned(amount, tier)
+  need amount <= 50000000
+  need tier <= 2
+  whole = amount / 1000 * 1000
+  tier is 0 -> whole / 100
+  tier is 1 -> whole * 2 / 100
+  tier is 2 and amount >= 100000 -> whole * 5 / 100 + 500
+  else -> whole * 5 / 100
+
+bulk_total(unit_price, qty)
+  need unit_price <= 100000
+  need qty <= 400
+  qty >= 100 -> round(unit_price * qty * 85 / 100)
+  qty >= 50 -> round(unit_price * qty * 90 / 100)
+  qty >= 10 -> round(unit_price * qty * 95 / 100)
+  else -> unit_price * qty
+
+coupon_total(subtotal, kind, value)
+  need subtotal <= 10000000
+  need kind <= 2
+  need value <= 10000000
+  need kind is not 2 or (value >= 1 and value <= 90)
+  kind is 0 -> subtotal
+  kind is 1 and subtotal < 10000 -> subtotal
+  kind is 1 and value >= subtotal -> 0
+  kind is 1 -> subtotal - value
+  else -> subtotal - min(subtotal * min(value, 90) / 100, 20000)
+
+refund_amount(price, total_days, used_days)
+  need price <= 10000000
+  need total_days >= 1 and total_days <= 366
+  need used_days <= total_days
+  used_days <= 7 -> price
+  else -> price - round(price * used_days / total_days)
+
+last_installment(total, months)
+  need total <= 100000000
+  need months >= 1 and months <= 36
+  monthly = total / months / 10 * 10
+  else -> total - (months - 1) * monthly

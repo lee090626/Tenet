@@ -70,6 +70,7 @@ Every step must fit, or the rule is refused:
 - `a - b` must not go below 0. Add `need b <= a`, or answer that case first:
   `b > a -> 0`. If answers may be negative, put `can be negative` at the end of
   the name line, and give each input a lower limit too.
+  For both, write `can be negative with big numbers`, in this order.
 - `a / b` needs `need b >= 1`, unless `b` is a number.
 
 ```

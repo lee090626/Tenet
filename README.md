@@ -158,6 +158,12 @@ A later round asked the same models to change eight working rules that use one
 another, twice per condition. All eight runs were correct again, with no
 regressions either way, and `.ax` took 1.5–3× the time.
 
+A fourth round measured only how easily Haiku writes the first task's rules,
+before and after the errors, the guide and `tenet guide` were improved. With no
+guide in hand, failed runs of `tenet` fell from about 10 to 3 per attempt; with
+one, there were almost none before either. Three runs per condition, on tasks
+the improvements were made from.
+
 What this does not measure: ambiguous or wrong specs, large codebases, and the
 cost of human review. If formal rules pay off, it is there.
 

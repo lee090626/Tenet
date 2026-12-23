@@ -1,0 +1,109 @@
+# 1. Shipping fee.
+shipping_fee(subtotal, weight)
+  need subtotal >= 0
+  need subtotal <= 10000000
+  need weight >= 0
+  need weight <= 30000
+  subtotal >= 50000 -> 0
+  weight <= 2000 -> 3000
+  else -> 3000 + (weight - 2000 + 999) / 1000 * 500
+
+# 2. Card fee: 2.5% rounded half up, clamped to 100..5000, 0 when amount is 0.
+card_fee(amount)
+  need amount >= 0
+  need amount <= 100000000
+  amount < 1 -> 0
+  (amount * 2 + 40) / 80 < 100 -> 100
+  (amount * 2 + 40) / 80 > 5000 -> 5000
+  else -> (amount * 2 + 40) / 80
+
+# 3. Progressive income tax, rounded down.
+income_tax(income)
+  need income >= 0
+  need income <= 100000000
+  income <= 12000000 -> income * 6 / 100
+  income <= 46000000 -> 720000 + (income - 12000000) * 15 / 100
+  income <= 88000000 -> 5820000 + (income - 46000000) * 24 / 100
+  else -> 15900000 + (income - 88000000) * 35 / 100
+
+# 4. Split share: base share plus one extra won for the first remainder positions.
+split_share(total, people, position)
+  need total >= 0
+  need total <= 10000000
+  need people >= 1
+  need people <= 100
+  need position >= 1
+  need position <= people
+  total - total / people * people >= position -> total / people + 1
+  else -> total / people
+
+# 5. Late fee: 1% per day after 3 grace days, capped at 30% of amount.
+late_fee(amount, days_late)
+  need amount >= 0
+  need amount <= 10000000
+  need days_late >= 0
+  need days_late <= 3650
+  days_late <= 3 -> 0
+  days_late >= 33 -> amount * 30 / 100
+  else -> amount * (days_late - 3) / 100
+
+# 6. Points: whole 1000-won units; basic 1%, silver 2%, gold 5% plus 500 bonus at 100000 or more.
+points_earned(amount, tier)
+  need amount >= 0
+  need amount <= 50000000
+  need tier >= 0
+  need tier <= 2
+  tier < 1 -> amount / 1000 * 10
+  tier < 2 -> amount / 1000 * 20
+  amount >= 100000 -> amount / 1000 * 50 + 500
+  else -> amount / 1000 * 50
+
+# 7. Bulk total: discount by quantity, rounded half up.
+bulk_total(unit_price, qty)
+  need unit_price >= 0
+  need unit_price <= 100000
+  need qty >= 0
+  need qty <= 400
+  qty >= 100 -> (unit_price * qty * 85 + 50) / 100
+  qty >= 50 -> (unit_price * qty * 90 + 50) / 100
+  qty >= 10 -> (unit_price * qty * 95 + 50) / 100
+  else -> unit_price * qty
+
+# 8. Coupon: kind 0 none, 1 fixed amount (subtotal >= 10000), 2 percent (1..90, capped at 20000).
+coupon_total(subtotal, kind, value)
+  need subtotal >= 0
+  need subtotal <= 10000000
+  need kind >= 0
+  need kind <= 2
+  need value >= 0
+  need value <= 10000000
+  need kind <= 1 or value >= 1
+  need kind <= 1 or value <= 90
+  kind < 1 -> subtotal
+  kind < 2 and subtotal < 10000 -> subtotal
+  kind < 2 and value >= subtotal -> 0
+  kind < 2 -> subtotal - value
+  subtotal * value / 100 >= 20000 -> subtotal - 20000
+  else -> subtotal - subtotal * value / 100
+
+# 9. Refund: full price up to 7 used days, else price minus used part rounded half up.
+refund_amount(price, total_days, used_days) with big numbers
+  need price >= 0
+  need price <= 10000000
+  need total_days >= 1
+  need total_days <= 366
+  need used_days >= 0
+  need used_days <= total_days
+  whole = price / total_days
+  rest = price - whole * total_days
+  used_days <= 7 -> price
+  else -> price - (whole * used_days + (rest * used_days + total_days / 2) / total_days)
+
+
+# 10. Last installment: monthly payment rounded down to multiple of 10; last month pays the rest.
+last_installment(total, months)
+  need total >= 0
+  need total <= 100000000
+  need months >= 1
+  need months <= 36
+  always -> total - (months - 1) * (total / months / 10 * 10)

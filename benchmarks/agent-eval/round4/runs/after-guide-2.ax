@@ -1,0 +1,114 @@
+# Money-calculation rules (KRW, whole numbers)
+
+shipping_fee(subtotal, weight)
+  need subtotal <= 10000000
+  need weight <= 30000
+  subtotal >= 50000 -> 0
+  weight <= 2000 -> 3000
+  else -> 3000 + up((weight - 2000) / 1000) * 500
+  example shipping_fee(49999, 2500) is 3500
+  example shipping_fee(50000, 30000) is 0
+  example shipping_fee(1000, 2001) is 3500
+
+card_fee(amount) with big numbers
+  need amount <= 100000000
+  fee = round(amount * 25 / 1000)
+  amount is 0 -> 0
+  fee < 100 -> 100
+  fee > 5000 -> 5000
+  else -> fee
+  example card_fee(0) is 0
+  example card_fee(1000) is 100
+  example card_fee(10020) is 251
+  example card_fee(1000000) is 5000
+
+income_tax(income) with big numbers
+  need income <= 100000000
+  low = min(income, 12000000)
+  mid = min(max(income, 12000000) - 12000000, 34000000)
+  high = min(max(income, 46000000) - 46000000, 42000000)
+  top = max(income, 88000000) - 88000000
+  else -> (low * 6 + mid * 15 + high * 24 + top * 35) / 100
+  example income_tax(12000000) is 720000
+  example income_tax(12000001) is 720000
+  example income_tax(50000000) is 6780000
+
+split_share(total, people, position)
+  need total <= 10000000
+  need people >= 1 and people <= 100
+  need position >= 1 and position <= people
+  base = total / people
+  extra = total mod people
+  position <= extra -> base + 1
+  else -> base
+  example split_share(10, 3, 1) is 4
+  example split_share(10, 3, 2) is 3
+  example split_share(11, 3, 2) is 4
+
+late_fee(amount, days_late) with big numbers
+  need amount <= 10000000
+  need days_late <= 3650
+  days = max(days_late, 3) - 3
+  raw = amount * days / 100
+  cap = amount * 30 / 100
+  days_late <= 3 -> 0
+  else -> min(raw, cap)
+  example late_fee(10000, 3) is 0
+  example late_fee(10000, 4) is 100
+  example late_fee(999, 5) is 19
+  example late_fee(10000, 100) is 3000
+
+points_earned(amount, tier)
+  need amount <= 50000000
+  need tier <= 2
+  units = amount / 1000
+  tier is 2 and amount >= 100000 -> units * 50 + 500
+  tier is 2 -> units * 50
+  tier is 1 -> units * 20
+  else -> units * 10
+  example points_earned(1999, 0) is 10
+  example points_earned(100000, 2) is 5500
+  example points_earned(99999, 2) is 4950
+
+bulk_total(unit_price, qty) with big numbers
+  need unit_price <= 100000
+  need qty <= 400
+  qty >= 100 -> round(unit_price * qty * 85 / 100)
+  qty >= 50 -> round(unit_price * qty * 90 / 100)
+  qty >= 10 -> round(unit_price * qty * 95 / 100)
+  else -> unit_price * qty
+  example bulk_total(1001, 10) is 9510
+  example bulk_total(100000, 400) is 34000000
+
+coupon_total(subtotal, kind, value) can be negative with big numbers
+  need subtotal >= 0 and subtotal <= 10000000
+  need kind >= 0 and kind <= 2
+  need value >= 0 and value <= 10000000
+  need kind is not 2 or value >= 1
+  need kind is not 2 or value <= 90
+  kind is 0 -> subtotal
+  kind is 1 and subtotal >= 10000 -> max(subtotal - value, 0)
+  kind is 1 -> subtotal
+  else -> max(subtotal - min(subtotal * value / 100, 20000), 0)
+  example coupon_total(9999, 1, 500) is 9999
+  example coupon_total(10000, 1, 50000) is 0
+  example coupon_total(1000000, 2, 10) is 980000
+
+refund_amount(price, total_days, used_days) can be negative with big numbers
+  need price >= 0 and price <= 10000000
+  need total_days >= 1 and total_days <= 366
+  need used_days >= 0 and used_days <= total_days
+  used_days <= 7 -> price
+  else -> max(price - round(price * used_days / total_days), 0)
+  example refund_amount(30000, 30, 7) is 30000
+  example refund_amount(30000, 30, 8) is 22000
+  example refund_amount(100, 3, 2) is 100
+
+last_installment(total, months) can be negative with big numbers
+  need total >= 0 and total <= 100000000
+  need months >= 1 and months <= 36
+  monthly = total / months / 10 * 10
+  else -> max(total - (months - 1) * monthly, 0)
+  example last_installment(1000, 3) is 340
+  example last_installment(5, 1) is 5
+  example last_installment(100000000, 36) is 2778050

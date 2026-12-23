@@ -2071,7 +2071,7 @@ fn header(line: &str, line_no: usize) -> Result<Header, String> {
         .split_once('(')
         .ok_or_else(|| format!("line {line_no}: expected a name like `price(a, b)`"))?;
     let params = rest.trim().strip_suffix(')').ok_or_else(|| {
-        format!("line {line_no}: expected `)` at the end of the name line (or `) can be negative`)")
+        format!("line {line_no}: expected `)` at the end of the name line, or after it `can be negative`, `with big numbers`, `can be negative with big numbers` or `with 2 decimals`, in this order")
     })?;
     let name = name.trim();
     check_name(name, line_no)?;

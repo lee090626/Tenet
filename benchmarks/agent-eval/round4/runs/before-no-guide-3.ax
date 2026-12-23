@@ -1,0 +1,116 @@
+# 1. Shipping fee.
+shipping_fee(subtotal, weight)
+  need subtotal >= 0
+  need subtotal <= 10000000
+  need weight >= 0
+  need weight <= 30000
+  subtotal >= 50000 -> 0
+  weight <= 2000 -> 3000
+  else -> 3000 + 500 * ((weight - 2000 + 999) / 1000)
+
+# 2. Card fee: 2.5% rounded half up, clamped to 100..5000; 0 for 0.
+card_fee(amount)
+  need amount >= 0
+  need amount <= 100000000
+  amount is 0 -> 0
+  (amount + 20) / 40 < 100 -> 100
+  (amount + 20) / 40 > 5000 -> 5000
+  else -> (amount + 20) / 40
+
+# 3. Progressive income tax, numerators scaled by 100, floored at the end.
+income_tax(income)
+  need income >= 0
+  need income <= 100000000
+  income <= 12000000 -> (6 * income) / 100
+  income <= 46000000 -> (72000000 + 15 * (income - 12000000)) / 100
+  income <= 88000000 -> (582000000 + 24 * (income - 46000000)) / 100
+  else -> (1590000000 + 35 * (income - 88000000)) / 100
+
+# 4. Even split in whole won; first positions get the remainder.
+split_share(total, people, position)
+  need total >= 0
+  need total <= 10000000
+  need people >= 1
+  need people <= 100
+  need position >= 1
+  need position <= people
+  position <= total - (total / people) * people -> total / people + 1
+  else -> total / people
+
+# 5. Late fee: 1% per day after 3 grace days, capped at 30% of amount (reached at 30 days, i.e. days_late 33).
+late_fee(amount, days_late)
+  need amount >= 0
+  need amount <= 10000000
+  need days_late >= 0
+  need days_late <= 3650
+  days_late <= 3 -> 0
+  days_late >= 33 -> amount * 30 / 100
+  else -> amount * (days_late - 3) / 100
+
+# 6. Points: whole 1000-won units, rate per tier, gold bonus at 100000 or more.
+points_earned(amount, tier)
+  need amount >= 0
+  need amount <= 50000000
+  need tier >= 0
+  need tier <= 2
+  tier is 0 -> (amount / 1000) * 10
+  tier is 1 -> (amount / 1000) * 20
+  amount >= 100000 -> (amount / 1000) * 50 + 500
+  else -> (amount / 1000) * 50
+
+# 7. Bulk discount, rounded half up.
+bulk_total(unit_price, qty)
+  need unit_price >= 0
+  need unit_price <= 100000
+  need qty >= 0
+  need qty <= 400
+  qty >= 100 -> (unit_price * qty * 85 + 50) / 100
+  qty >= 50 -> (unit_price * qty * 90 + 50) / 100
+  qty >= 10 -> (unit_price * qty * 95 + 50) / 100
+  else -> unit_price * qty
+
+# 8. Coupon: 0 none, 1 fixed (subtotal >= 10000), 2 percent (1..90, capped at 20000).
+# Percent discount lives in its own rule so the value check throws for kind 2 only.
+percent_off(subtotal, value)
+  need subtotal >= 0
+  need subtotal <= 10000000
+  need value >= 1
+  need value <= 90
+  subtotal * value / 100 > 20000 -> subtotal - 20000
+  else -> subtotal - subtotal * value / 100
+
+coupon_total(subtotal, kind, value)
+  need subtotal >= 0
+  need subtotal <= 10000000
+  need kind >= 0
+  need kind <= 2
+  need value >= 0
+  need value <= 10000000
+  need kind is not 2 or value >= 1
+  need kind is not 2 or value <= 90
+  kind is 0 -> subtotal
+  kind is 1 and subtotal < 10000 -> subtotal
+  kind is 1 and subtotal > value -> subtotal - value
+  kind is 1 -> 0
+  else -> percent_off(subtotal, value)
+
+# 9. Refund: full price up to 7 used days, else price minus used part rounded half up.
+# price * used / total = (price / total) * used + ((price % total) * used) / total, exact in integers.
+refund_amount(price, total_days, used_days) with big numbers
+  need price >= 0
+  need price <= 10000000
+  need total_days >= 1
+  need total_days <= 366
+  need used_days >= 0
+  need used_days <= total_days
+  used_days <= 7 -> price
+  2 * (((price - price / total_days * total_days) * used_days) - ((price - price / total_days * total_days) * used_days) / total_days * total_days) >= total_days -> price - ((price / total_days * used_days) + ((price - price / total_days * total_days) * used_days) / total_days + 1)
+  else -> price - ((price / total_days * used_days) + ((price - price / total_days * total_days) * used_days) / total_days)
+
+# 10. Last installment: monthly payment floored to a multiple of 10, last month takes the rest.
+last_installment(total, months)
+  need total >= 0
+  need total <= 100000000
+  need months >= 1
+  need months <= 36
+  always -> total - (months - 1) * (total / months / 10 * 10)
