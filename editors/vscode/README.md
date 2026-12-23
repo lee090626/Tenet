@@ -1,10 +1,10 @@
 # Tenet
 
 Editor support for [Tenet](https://github.com/lee090626/Tenet) rules
-(`.ax` files). In a rule you write what must hold, such as prices, fees, splits
-or limits. The `tenet` tool proves the rule correct for every allowed input with
-the Z3 SMT solver, then generates code for JS/TS, Rust, Python, Go or
-WebAssembly.
+(`.ax` files). Tenet is a deterministic language for AI agents: rules for
+prices, fees, splits or limits that always give the same answer for the same
+input. The `tenet` tool proves a rule for every allowed input with the Z3 SMT
+solver, then generates code for JS/TS, Rust, Python, Go or WebAssembly.
 
 ```
 # What each person pays: total split evenly, rounded up to 100 won.
