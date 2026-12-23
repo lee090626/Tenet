@@ -3,7 +3,7 @@
 
 use std::{fs, process::Command};
 
-mod support;
+use crate::support;
 
 const LOGIC: &str = "\
 change(now, before) can be negative

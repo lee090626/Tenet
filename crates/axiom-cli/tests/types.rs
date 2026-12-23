@@ -4,7 +4,7 @@
 
 use std::fs;
 
-mod support;
+use crate::support;
 use support::{build_example, run_go, run_js, run_python, run_rust, temp_project};
 
 fn example() -> String {

@@ -10,7 +10,7 @@
 
 use std::{path::Path, process::Command};
 
-mod support;
+use crate::support;
 use support::temp_project;
 
 const PROJECT: &str = "[project]\nentry = \"rules.ax\"\n";

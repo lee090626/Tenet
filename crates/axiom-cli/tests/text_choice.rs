@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-mod support;
+use crate::support;
 use support::{axiom, temp_project};
 
 /// Loads the generated `app.js` and `app.wasm` in Node with a small DOM.

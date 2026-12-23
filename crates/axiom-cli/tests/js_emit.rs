@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 
-mod support;
+use crate::support;
 use support::{first_product_fixture as fixture, run_lines};
 
 const MAX: u64 = 1_000_000;

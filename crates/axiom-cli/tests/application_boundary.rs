@@ -1,6 +1,6 @@
 use std::{fs, path::Path, process::Command, time::SystemTime};
 
-mod support;
+use crate::support;
 
 fn mul8_fixture() -> String {
     Path::new(env!("CARGO_MANIFEST_DIR"))

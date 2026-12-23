@@ -55,6 +55,9 @@ jobs:
             doctests: true
           - shard: 2
           - shard: 3
+          - shard: 4
+          - shard: 5
+          - shard: 6
     steps:
       - uses: actions/checkout@v4
       - name: Restore CI Rust cache
@@ -65,7 +68,7 @@ jobs:
       - name: Install cargo-nextest
         uses: taiki-e/install-action@nextest
       - name: Run tests
-        run: cargo nextest run --locked --workspace --partition slice:${{ matrix.shard }}/3
+        run: cargo nextest run --locked --workspace --partition slice:${{ matrix.shard }}/6
       - name: Run doctests
         if: matrix.doctests
         run: cargo test --locked --workspace --doc

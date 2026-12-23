@@ -7,7 +7,7 @@ use std::{
     process::{Command, Output},
 };
 
-mod support;
+use crate::support;
 use support::temp_project;
 
 fn axiom(dir: &Path, args: &[&str]) -> Output {

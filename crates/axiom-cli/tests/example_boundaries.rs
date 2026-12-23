@@ -12,10 +12,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
+    sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 
-mod support;
+use crate::support;
 use support::{PYTHON_NUMBERS, run_lines, run_python};
 
 use axiom_ami::Expr;
@@ -282,6 +283,7 @@ fn available(program: &str) -> bool {
 
 #[derive(Default)]
 struct Tally {
+    projects: usize,
     rules: usize,
     admitted: usize,
     rejected: usize,
@@ -390,13 +392,29 @@ fn example_rules_agree_at_need_edges_on_every_target() {
     projects.sort();
     let mut skipped = Vec::new();
     let mut total = Tally::default();
-    for project in &projects {
-        let tally = check_project(project, &mut skipped);
-        total.rules += tally.rules;
-        total.admitted += tally.admitted;
-        total.rejected += tally.rejected;
-        total.ensured += tally.ensured;
-    }
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let work = || {
+            let (mut tallies, mut skipped) = (Vec::new(), Vec::new());
+            while let Some(project) = projects.get(next.fetch_add(1, Ordering::Relaxed)) {
+                tallies.push(check_project(project, &mut skipped));
+            }
+            (tallies, skipped)
+        };
+        let workers: Vec<_> = (0..4).map(|_| scope.spawn(work)).collect();
+        for worker in workers {
+            let (tallies, left_out) = worker.join().unwrap();
+            skipped.extend(left_out);
+            for tally in tallies {
+                total.projects += 1;
+                total.rules += tally.rules;
+                total.admitted += tally.admitted;
+                total.rejected += tally.rejected;
+                total.ensured += tally.ensured;
+            }
+        }
+    });
+    assert_eq!(total.projects, projects.len());
     eprintln!(
         "checked {} rules: {} admitted ({} against ensures), {} rejected; skipped {}:\n  {}",
         total.rules,

@@ -4,7 +4,7 @@
 
 use std::{fs, path::PathBuf, process::Command};
 
-mod support;
+use crate::support;
 use support::temp_project;
 
 const EFFECT_PAGE: &str = r#"effect lookup_price(id: u32) -> u32

@@ -2,7 +2,7 @@
 //! shows really gives the two answers, and that it succeeds only when nothing
 //! changed (issue #286).
 
-mod support;
+use crate::support;
 use support::{axiom, axiom_output, example, temp_project};
 
 /// Runs `tenet diff` on two versions: whether it succeeded, and its report.

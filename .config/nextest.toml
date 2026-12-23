@@ -1,0 +1,11 @@
+# The slowest tests start first, so that none is left running alone at the end.
+[[profile.default.overrides]]
+filter = '''
+test(never_overclaims_unsat_on_random_queries)
+| test(agree_at_need_edges)
+| test(encoder_agrees_with_evaluator_at_random_points)
+| test(/match(es)?_the_evaluator$/)
+| test(/::go_/)
+| test(the_promises_given_hold)
+'''
+priority = 50

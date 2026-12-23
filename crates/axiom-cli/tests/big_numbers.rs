@@ -3,7 +3,7 @@
 
 use std::{fs, process::Command};
 
-mod support;
+use crate::support;
 use support::{axiom, temp_project};
 
 fn project(name: &str, rules: &str) -> std::path::PathBuf {

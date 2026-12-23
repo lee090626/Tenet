@@ -1,7 +1,7 @@
 //! `repeat` rules (issue #214): the code emitted for JS, Python, Go and Rust
 //! and `tenet run` give the answers of a loop written here by hand.
 
-mod support;
+use crate::support;
 use support::{
     JS_NUMBERS, PYTHON_NUMBERS, axiom_output, build_example, run_go, run_js, run_python, run_rust,
     temp_project,

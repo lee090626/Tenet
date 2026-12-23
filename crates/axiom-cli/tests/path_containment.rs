@@ -4,7 +4,7 @@
 
 use std::{fs, path::Path};
 
-mod support;
+use crate::support;
 use support::axiom;
 
 const SECRET: &str = "API_TOKEN=secret-value-123";
