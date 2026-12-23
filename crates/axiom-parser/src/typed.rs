@@ -550,7 +550,14 @@ fn elab(expr: &SpecExpr, s: &mut Scope<'_>) -> Result<Elaborated, String> {
                 .params
                 .iter()
                 .position(|(param, _)| param == name)
-                .ok_or_else(|| format!("unknown identifier: {name}"))?;
+                .ok_or_else(|| {
+                    let known = s.locals.iter().map(|local| local.name.as_str());
+                    let known = known.chain(s.params.iter().map(|(param, _)| param.as_str()));
+                    format!(
+                        "unknown identifier: {name}{}",
+                        crate::habits::did_you_mean(name, known)
+                    )
+                })?;
             let ty = s.params[index].1.clone();
             let term = leaf(&ty, Leaf::Arg(index));
             Ok(Elaborated { ty, term })

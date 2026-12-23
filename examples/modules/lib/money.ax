@@ -6,4 +6,4 @@ type Order
 # 수수료: 물건값의 1%
 fee(price)
   need price <= 10000
-  always -> price / 100
+  else -> price / 100

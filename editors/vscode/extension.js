@@ -104,7 +104,7 @@ function completionItems(document) {
   const items = [
     completion("need", vscode.CompletionItemKind.Keyword, "need condition"),
     completion("else", vscode.CompletionItemKind.Keyword, "else -> value: when no line above matches"),
-    completion("always", vscode.CompletionItemKind.Keyword, "always -> value: a rule with one answer"),
+    completion("always", vscode.CompletionItemKind.Keyword, "always -> value: the same as else, for a rule with one answer"),
     completion("is", vscode.CompletionItemKind.Keyword, "x is 1"),
     completion("not", vscode.CompletionItemKind.Keyword, "x is not 1"),
     completion("and", vscode.CompletionItemKind.Keyword),

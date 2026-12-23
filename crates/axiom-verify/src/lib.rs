@@ -4,11 +4,12 @@ use std::{cell::RefCell, collections::HashMap};
 mod lower;
 pub use lower::compare_expr;
 mod symbolic;
+mod work;
 
 use axiom_ami::Expr;
 use axiom_parser::{Contract, Span, SpecExpr, Type};
 use z3::{
-    Params, SatResult, Solver,
+    SatResult, Solver,
     ast::{Ast, BV, Bool},
 };
 
@@ -178,17 +179,11 @@ fn solver_check(solver: &Solver) -> SatResult {
     answer
 }
 
-/// `solver.check()`, given up after `timeout_ms`.
-fn check_within(solver: &Solver, timeout_ms: u32) -> SatResult {
-    let limit = |timeout_ms| {
-        let mut params = Params::new();
-        params.set_u32("timeout", timeout_ms);
-        solver.set_params(&params);
-    };
-    limit(timeout_ms);
+/// `solver.check()`, given up after about `ms` milliseconds of work.
+fn check_within(solver: &Solver, ms: u32) -> SatResult {
+    work::limit(solver, ms);
     let answer = solver.check();
-    // Z3's own default: no limit.
-    limit(u32::MAX);
+    work::no_limit(solver);
     answer
 }
 
@@ -253,7 +248,7 @@ pub fn check_preconditions(contract: &Contract) -> Result<PreconditionResult, St
             &Bool::from_bool(true),
             &defined,
             &[],
-            "requires clause",
+            "a `need` line",
         )?;
     }
     let requires_result = preconditions_to_bool(contract, &args, &result);
@@ -479,7 +474,7 @@ pub fn check_contract(contract: &Contract) -> Result<ContractCheck, String> {
         &requires,
         &ensures_defined,
         &[],
-        "ensures clause",
+        "the answer",
     ) {
         return Ok(ContractCheck::Invalid(error));
     }
@@ -595,7 +590,7 @@ pub fn verify(contract: &Contract, candidate: &Expr) -> Result<ProofResult, Stri
         &requires,
         &ensures_defined,
         &[],
-        "ensures clause",
+        "the answer",
     )?;
 
     let refs: Vec<&Bool> = ensures.iter().collect();
@@ -710,7 +705,7 @@ pub fn verify_compositional(
             &true_path,
             &Bool::and(&defined.iter().collect::<Vec<_>>()),
             &[],
-            "requires clause",
+            "a `need` line",
         )?;
         requires_values.push(checked.value);
     }
@@ -763,7 +758,7 @@ pub fn verify_compositional(
             &requires,
             &checked.defined,
             &calls.constraints,
-            "ensures clause",
+            "the answer",
         )?;
         ensures_values.push(checked.value);
     }
@@ -1101,6 +1096,20 @@ fn bool_to_bv(value: Bool) -> BV {
     value.ite(&BV::from_u64(1, bits()), &BV::from_u64(0, bits()))
 }
 
+/// `price = 3, count = 0`, or only the values when an input is several of them.
+fn named_inputs(contract: &Contract, values: &[u64]) -> String {
+    if values.len() != contract.params.len() {
+        return format!("{values:?}");
+    }
+    let shown = |(param, value): (&axiom_parser::Param, &u64)| match param.ty {
+        Type::I32 if contract.wide => format!("{} = {}", param.name, *value as i64),
+        Type::I32 => format!("{} = {}", param.name, *value as u32 as i32),
+        _ => format!("{} = {value}", param.name),
+    };
+    let shown: Vec<String> = contract.params.iter().zip(values).map(shown).collect();
+    shown.join(", ")
+}
+
 fn require_defined_when(
     contract: &Contract,
     args: &[BV],
@@ -1122,8 +1131,9 @@ fn require_defined_when(
     match solver_check(&solver) {
         SatResult::Unsat => Ok(()),
         SatResult::Sat => Err(format!(
-            "{subject} is not defined for inputs {:?}: a `-` may go below 0, a `/` may divide by 0, or an unproven bounds, loop-invariant, or recursion-depth guard fails; add `need` lines or a condition",
-            model_inputs(&solver, args)?
+            "{}: {subject} is not defined for inputs {}: a `-` may go below 0, a `/` may divide by 0, or an unproven bounds, loop-invariant, or recursion-depth guard fails; add `need` lines or a condition",
+            contract.name,
+            named_inputs(contract, &model_inputs(&solver, args)?)
         )),
         SatResult::Unknown => Err(format!(
             "{subject} fixed-array bounds check is solver-unknown"
@@ -1657,7 +1667,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             check_contract(&unsafe_requires).unwrap(),
-            ContractCheck::Invalid(message) if message.contains("requires clause")
+            ContractCheck::Invalid(message) if message.contains("a `need` line")
         ));
     }
 

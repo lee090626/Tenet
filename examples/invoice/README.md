@@ -50,7 +50,7 @@ prorate(price, used, days)
   need days >= 28 and days <= 31
   need used <= days
   need price <= 10000000
-  always -> price / days * used
+  else -> price / days * used
   promise answer * days <= price * used
   promise answer * days + days > price * used
 ```
@@ -67,7 +67,7 @@ promise 2 does not hold for price=9388880, used=31, days=31 (answer 9388877)
 ```text
 second_fee(a, b, rate)
   ...
-  always -> fee(b, rate)
+  else -> fee(b, rate)
   promise fee(a, rate) + answer is fee(a + b, rate)
 ```
 
@@ -84,7 +84,7 @@ promise 1 does not hold for a=7084, b=8897, rate=943 (answer 838)
 ```text
 supply_of(total)
   need total <= 400000000
-  always -> total - total / 10
+  else -> total - total / 10
   promise answer + answer / 10 <= total
   promise answer + answer / 10 + 1 >= total
 ```

@@ -54,7 +54,7 @@ fn empty_domain_impossible_output_and_timeout_cannot_claim_exactly_one() {
     assert!(impossible["exactly_one"].is_null());
     let unknown = analysis("capped", &["--timeout-ms", "0"]);
     assert_eq!(unknown["status"], "UNKNOWN");
-    assert!(unknown["reason"].as_str().unwrap().contains("budget"));
+    assert!(unknown["reason"].as_str().unwrap().contains("limit"));
     assert!(unknown["witness"].is_null());
 }
 

@@ -20,9 +20,6 @@ pub struct SynthesisOptions {
     pub timeout: Option<Duration>,
     pub max_candidates: usize,
     pub max_memory_bytes: usize,
-    /// Take the rule's written answer once it is proven, without searching for
-    /// a cheaper form of it: for a check, which emits no code.
-    pub accept_written: bool,
 }
 
 impl Default for SynthesisOptions {
@@ -31,7 +28,6 @@ impl Default for SynthesisOptions {
             timeout: None,
             max_candidates: 50_000,
             max_memory_bytes: 64 * 1024 * 1024,
-            accept_written: false,
         }
     }
 }
@@ -228,7 +224,6 @@ fn search_with_options(
         cegis,
         checked: 0,
         first_verified: None,
-        written_is_first: false,
     };
 
     if let Some(candidate) = candidate_from_contract(contract)? {
@@ -236,14 +231,12 @@ fn search_with_options(
         // reject an answer the proof accepts.
         match verify(contract, &candidate)? {
             ProofResult::Verified => {
-                if options.accept_written {
-                    return Ok(SynthesisResult::Found {
-                        candidate,
-                        diagnostic: None,
-                        candidates_checked: 1,
-                    });
-                }
-                return search.cheaper_than(candidate, argument_count, generation_limit);
+                // The code is the answer as the rule writes it.
+                return Ok(SynthesisResult::Found {
+                    candidate,
+                    diagnostic: None,
+                    candidates_checked: 1,
+                });
             }
             ProofResult::Counterexample(values) => {
                 if let Err(result) = search.learn(&values) {
@@ -343,8 +336,6 @@ struct Search<'a> {
     /// Candidates that passed every sample and went to the solver.
     checked: usize,
     first_verified: Option<Expr>,
-    /// `first_verified` is the rule's written answer.
-    written_is_first: bool,
 }
 
 impl Search<'_> {
@@ -405,11 +396,7 @@ impl Search<'_> {
         self.checked += 1;
         match verify(self.contract, &candidate)? {
             ProofResult::Verified => {
-                if std::mem::take(&mut self.written_is_first) {
-                    // At most the written answer's cost and found first: it
-                    // replaces it, as the search alone would have picked it.
-                    self.first_verified = Some(candidate);
-                } else if let Some(first) = &self.first_verified {
+                if let Some(first) = &self.first_verified {
                     if first != &candidate {
                         return Ok(ControlFlow::Break(SynthesisResult::Found {
                             candidate: first.clone(),
@@ -431,190 +418,6 @@ impl Search<'_> {
             ProofResult::SolverUnknown => return Err(SOLVER_UNKNOWN.to_string()),
         }
         Ok(ControlFlow::Continue(()))
-    }
-
-    /// Looks for a candidate that costs no more than `written`, the rule's
-    /// proven answer. Nearly every candidate fails on one of a few samples, so
-    /// each is judged there from its operands' values and built only if it passes.
-    fn cheaper_than(
-        mut self,
-        written: Expr,
-        argument_count: usize,
-        generation_limit: usize,
-    ) -> Result<SynthesisResult, String> {
-        let written_cost = axiom_wasm::instruction_cost(&written);
-        self.first_verified = Some(written);
-        self.written_is_first = true;
-        let argument_types = argument_types(self.contract);
-        let mut reads = if has_arrays(self.contract) {
-            array_read_candidates(
-                self.contract,
-                generation_limit,
-                self.started,
-                self.options.timeout,
-            )?
-        } else {
-            Vec::new()
-        };
-        let read_count = reads.len();
-        reads.retain(|read| has_return_type(read, self.contract, &argument_types));
-        reads.sort_by_cached_key(axiom_wasm::instruction_cost);
-        let mut probed: Vec<usize> = Vec::new();
-        for (index, cost) in BATCH_COST.into_iter().enumerate() {
-            // Every batch repeats the reads; cheaper ones go first, and a read
-            // goes before a batch of its own cost.
-            let (before, after): (Vec<&Expr>, Vec<&Expr>) = reads
-                .iter()
-                .filter(|read| axiom_wasm::instruction_cost(read) <= written_cost)
-                .partition(|read| axiom_wasm::instruction_cost(read) <= cost);
-            for read in before {
-                if let ControlFlow::Break(result) = self.consider(read.clone())? {
-                    return Ok(result);
-                }
-            }
-            if cost <= written_cost
-                && let Some(result) = self.try_batch(
-                    index,
-                    argument_count,
-                    generation_limit,
-                    read_count,
-                    &argument_types,
-                    &mut probed,
-                )?
-            {
-                return Ok(result);
-            }
-            for read in after {
-                if let ControlFlow::Break(result) = self.consider(read.clone())? {
-                    return Ok(result);
-                }
-            }
-        }
-        Ok(self.stopped(0))
-    }
-
-    /// Tries one batch's candidates; `Some` is the search's result. `reads` of
-    /// the generation limit are taken by array reads, and `probed` names the
-    /// samples that rejected candidates so far.
-    fn try_batch(
-        &mut self,
-        index: usize,
-        argument_count: usize,
-        generation_limit: usize,
-        reads: usize,
-        argument_types: &[Type],
-        probed: &mut Vec<usize>,
-    ) -> Result<Option<SynthesisResult>, String> {
-        let families = batches::batch(
-            index,
-            argument_count,
-            generation_limit,
-            self.started,
-            self.options.timeout,
-        );
-        let mut left = generation_limit.saturating_sub(reads);
-        // Operator batches hold both `a + b` and `b + a`: try one of them.
-        let mut tried = HashSet::new();
-        for family in &families {
-            let mut probes: Vec<Probe> = probed
-                .iter()
-                .filter_map(|sample| Probe::new(family, &self.cegis, *sample))
-                .collect();
-            let end = family.visit(|shape, choice| {
-                if left == 0 {
-                    return ControlFlow::Break(None);
-                }
-                left -= 1;
-                if let Some(result) = self.out_of_budget() {
-                    return ControlFlow::Break(Some(Ok(result)));
-                }
-                if !probes
-                    .iter_mut()
-                    .all(|probe| probe.passes(self.clauses, shape, choice))
-                {
-                    return ControlFlow::Continue(());
-                }
-                let candidate = canonicalize(family.build(shape, choice));
-                if !has_return_type(&candidate, self.contract, argument_types)
-                    || !tried.insert(candidate.clone())
-                {
-                    return ControlFlow::Continue(());
-                }
-                let checked = self.checked;
-                match self.consider(candidate) {
-                    Ok(ControlFlow::Continue(())) => {}
-                    Ok(ControlFlow::Break(result)) => {
-                        return ControlFlow::Break(Some(Ok(result)));
-                    }
-                    Err(error) => return ControlFlow::Break(Some(Err(error))),
-                }
-                let rejecting = self.cegis.last_rejection.get();
-                if self.checked == checked
-                    && probed.len() < MAX_PROBES
-                    && !probed.contains(&rejecting)
-                {
-                    probed.push(rejecting);
-                    probes.extend(Probe::new(family, &self.cegis, rejecting));
-                }
-                ControlFlow::Continue(())
-            });
-            match end {
-                ControlFlow::Break(Some(result)) => return result.map(Some),
-                ControlFlow::Break(None) => break,
-                ControlFlow::Continue(()) => {}
-            }
-        }
-        Ok(None)
-    }
-}
-
-/// Samples a candidate is judged on before it is built.
-const MAX_PROBES: usize = 16;
-
-/// One sample, with the value every operand of a family has there.
-struct Probe {
-    sample: Vec<u32>,
-    required: Option<bool>,
-    /// Each shape over `Arg(0)`, `Arg(1)`, ..., run on its operands' values.
-    shapes: Vec<Expr>,
-    values: Vec<Vec<u32>>,
-    /// Whether the spec accepts each answer seen for the sample.
-    verdicts: HashMap<u32, bool>,
-}
-
-impl Probe {
-    /// `None` when an operand has no value on the sample.
-    fn new(family: &batches::Family, cegis: &CegisState, sample: usize) -> Option<Probe> {
-        let args = cegis.samples.get(sample)?;
-        let values = family
-            .operands
-            .iter()
-            .map(|list| list.iter().map(|e| e.eval_checked(args).ok()).collect())
-            .collect::<Option<Vec<_>>>()?;
-        let holes: Vec<Expr> = (0..values.len()).map(|i| Expr::Arg(i as u8)).collect();
-        let holes: Vec<&Expr> = holes.iter().collect();
-        Some(Probe {
-            sample: args.clone(),
-            required: cegis.required(sample),
-            shapes: family.shapes.iter().map(|shape| shape(&holes)).collect(),
-            values,
-            verdicts: HashMap::new(),
-        })
-    }
-
-    /// Whether the chosen candidate passes the sample, as `sample_matches` says.
-    fn passes(&mut self, clauses: &Clauses, shape: usize, choice: &[usize]) -> bool {
-        let mut operands = [0; 3];
-        for ((operand, values), index) in operands.iter_mut().zip(&self.values).zip(choice) {
-            *operand = values[*index];
-        }
-        let Ok(answer) = self.shapes[shape].eval_checked(&operands) else {
-            return false;
-        };
-        *self.verdicts.entry(answer).or_insert_with(|| {
-            let answer = Expr::Const(u64::from(answer));
-            sample_matches(clauses, &answer, &self.sample, self.required)
-        })
     }
 }
 
@@ -1440,7 +1243,7 @@ mod tests {
 
         assert_eq!(
             candidate,
-            Expr::Shl(Box::new(Expr::Arg(0)), Box::new(Expr::Const(3)))
+            Expr::Mul(Box::new(Expr::Arg(0)), Box::new(Expr::Const(8)))
         );
     }
 
@@ -1452,7 +1255,7 @@ mod tests {
 
         assert_eq!(
             candidate,
-            Expr::Shl(Box::new(Expr::Arg(0)), Box::new(Expr::Const(3)))
+            Expr::Mul(Box::new(Expr::Arg(0)), Box::new(Expr::Const(8)))
         );
         assert_eq!(&module[..8], b"\0asm\x01\0\0\0");
     }

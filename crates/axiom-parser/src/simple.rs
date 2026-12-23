@@ -52,10 +52,16 @@ pub fn check_user_syntax(source: &str) -> Result<(), String> {
     if is_simple(source) || std::env::var("AXIOM_LEGACY_SYNTAX").as_deref() == Ok("1") {
         return Ok(());
     }
-    Err(
-        "this file uses the old syntax, which is no longer supported; start with `name(a, b)`, `from file: name`, or `page Name` (see docs/writing-specs.md)"
-            .to_string(),
-    )
+    let first = source
+        .lines()
+        .position(|line| !strip_comment(line).trim().is_empty())
+        .map_or(1, |index| index + 1);
+    Err(show_source_line(
+        format!(
+            "line {first}: a file starts with `name(a, b)`, `from file: name` or `page Name`; write a rule as `fee(price)` with its lines indented below, without `function`, `def`, `rule`, `{{` or `;`"
+        ),
+        source,
+    ))
 }
 
 /// The part of a lexer or parser error (`N:C: message`) worth showing for
@@ -85,8 +91,29 @@ pub fn user_error(error: String) -> String {
     format!("line {line}: {message}")
 }
 
-/// Appends the source line an error points at (`line N: ...` or `N:C: ...`).
+/// Appends the source line each error points at (`line N: ...` or `N:C: ...`).
+/// Several errors come one per line; those that show their line already stay.
 pub fn show_source_line(error: String, source: &str) -> String {
+    let lines: Vec<&str> = error.lines().collect();
+    if lines.len() > 1 {
+        let shown = |index: usize| {
+            lines
+                .get(index + 1)
+                .is_some_and(|next| next.starts_with("  ") && next.contains(" | "))
+        };
+        return lines
+            .iter()
+            .enumerate()
+            .map(|(index, line)| {
+                if shown(index) {
+                    line.to_string()
+                } else {
+                    show_source_line(line.to_string(), source)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
     let number = error
         .strip_prefix("line ")
         .and_then(|rest| rest.split(':').next())
@@ -307,6 +334,12 @@ pub fn translate_with_decimals(source: &str) -> Result<(String, Decimals), Strin
     let mut current: Option<Current> = None;
     // The last top-level line was `effect`, which has no body yet.
     let mut awaits_body = false;
+    // Every mistake in the file, so one run shows them all.
+    let mut errors: Vec<String> = Vec::new();
+    // The open block has a mistake: what it still lacks says nothing new.
+    let mut broken = false;
+    // The open block could not be opened, so its lines cannot be read.
+    let mut skipping = false;
 
     for (index, raw) in lines.iter().enumerate() {
         let line_no = index + 1;
@@ -328,24 +361,37 @@ pub fn translate_with_decimals(source: &str) -> Result<(String, Decimals), Strin
         } else {
             Line::Top(Top::of(trimmed))
         };
-        match route(Flow::of(current.as_ref(), awaits_body), line) {
-            Step::Top(top) => {
-                if let Some(block) = current.take() {
-                    block.finish(&mut out, &mut decimals)?;
-                }
-                // The block this line opens, and whether it is an `effect` line.
-                let (next, effect_awaits_body) = match top {
-                    Top::From(rest) => {
-                        out[index] = import(rest, line_no)?;
-                        (None, false)
-                    }
-                    Top::Effect(rest) => {
-                        out[index] = effect(rest, line_no)?;
-                        (None, true)
-                    }
-                    Top::Settle(rest) => {
-                        // shortcut: a file may not also have a page using settle (lemmas would repeat).
-                        let size = rest
+        if skipping && matches!(line, Line::Body { .. }) {
+            continue;
+        }
+        let step = route(Flow::of(current.as_ref(), awaits_body), line);
+        if matches!(step, Step::Top(_)) {
+            if let Some(block) = current.take()
+                && !broken
+                && let Err(error) = block.finish(&mut out, &mut decimals)
+            {
+                errors.push(error);
+            }
+            broken = false;
+            skipping = false;
+            awaits_body = false;
+        }
+        let mut read = || -> Result<(), String> {
+            match step {
+                Step::Top(top) => {
+                    // The block this line opens, and whether it is an `effect` line.
+                    let (next, effect_awaits_body) = match top {
+                        Top::From(rest) => {
+                            out[index] = import(rest, line_no)?;
+                            (None, false)
+                        }
+                        Top::Effect(rest) => {
+                            out[index] = effect(rest, line_no)?;
+                            (None, true)
+                        }
+                        Top::Settle(rest) => {
+                            // shortcut: a file may not also have a page using settle (lemmas would repeat).
+                            let size = rest
                             .trim()
                             .parse::<usize>()
                             .ok()
@@ -353,100 +399,123 @@ pub fn translate_with_decimals(source: &str) -> Result<(String, Decimals), Strin
                             .ok_or(format!(
                                 "line {line_no}: write `use settle for N` with N from 2 to {SETTLE_MAX}"
                             ))?;
-                        out[index] = settle_rules(size);
-                        (None, false)
-                    }
-                    Top::Page(name) => {
-                        let name = name.trim();
-                        check_name(name, line_no)?;
-                        out[index] = format!("page {name} {{");
-                        let page = Current::Page {
-                            last_index: index,
-                            page: PageInfo {
-                                name: name.to_string(),
-                                lists: Vec::new(),
-                                yes_no: Vec::new(),
-                                settles: Vec::new(),
-                                texts: Vec::new(),
-                                tables: Vec::new(),
-                                records: String::new(),
-                                values: Vec::new(),
-                                click: None,
-                            },
-                        };
-                        (Some(page), false)
-                    }
-                    Top::Header(whole) => {
-                        let header = header(whole, line_no)?;
-                        out[index] = header.text;
-                        if header.decimals > 0 {
-                            decimals.rules.push((header.rule.clone(), header.decimals));
+                            out[index] = settle_rules(size);
+                            (None, false)
                         }
-                        if header.wide {
-                            decimals.wide.push(header.rule.clone());
+                        Top::Page(name) => {
+                            let name = name.trim();
+                            check_name(name, line_no)?;
+                            out[index] = format!("page {name} {{");
+                            let page = Current::Page {
+                                last_index: index,
+                                page: PageInfo {
+                                    name: name.to_string(),
+                                    lists: Vec::new(),
+                                    yes_no: Vec::new(),
+                                    settles: Vec::new(),
+                                    texts: Vec::new(),
+                                    tables: Vec::new(),
+                                    records: String::new(),
+                                    values: Vec::new(),
+                                    click: None,
+                                },
+                            };
+                            (Some(page), false)
                         }
-                        let block = Current::Rule(Block {
-                            name: header.rule,
-                            labels: Vec::new(),
-                            name_line: line_no,
-                            rules: Vec::new(),
-                            names: Vec::new(),
-                            signed: header.signed,
-                            decimals: header.decimals,
-                            lists: header.lists,
-                            promises: Vec::new(),
-                            hints: Vec::new(),
-                        });
-                        (Some(block), false)
-                    }
-                };
-                current = next;
-                awaits_body = effect_awaits_body;
-            }
-            Step::Rule => {
-                let Some(Current::Rule(block)) = current.as_mut() else {
-                    unreachable!("route sends rule lines only to rule blocks");
-                };
-                rule_line(block, &mut out, index, trimmed)?;
-            }
-            Step::Page { flush, in_click } => {
-                let Some(Current::Page { last_index, page }) = current.as_mut() else {
-                    unreachable!("route sends page lines only to page blocks");
-                };
-                if flush && let Some(click) = page.click.take() {
-                    click.finish(&mut out)?;
+                        Top::Header(whole) => {
+                            let header = header(whole, line_no)?;
+                            out[index] = header.text;
+                            if header.decimals > 0 {
+                                decimals.rules.push((header.rule.clone(), header.decimals));
+                            }
+                            if header.wide {
+                                decimals.wide.push(header.rule.clone());
+                            }
+                            let block = Current::Rule(Block {
+                                name: header.rule,
+                                labels: Vec::new(),
+                                name_line: line_no,
+                                rules: Vec::new(),
+                                names: Vec::new(),
+                                signed: header.signed,
+                                decimals: header.decimals,
+                                lists: header.lists,
+                                promises: Vec::new(),
+                                hints: Vec::new(),
+                            });
+                            (Some(block), false)
+                        }
+                    };
+                    current = next;
+                    awaits_body = effect_awaits_body;
                 }
-                out[index] = page_line(
-                    trimmed,
-                    Spot {
-                        line_no,
-                        index,
-                        indent,
-                        in_click,
-                    },
-                    page,
-                    &mut decimals.states,
-                )?;
-                *last_index = index;
+                Step::Rule => {
+                    let Some(Current::Rule(block)) = current.as_mut() else {
+                        unreachable!("route sends rule lines only to rule blocks");
+                    };
+                    rule_line(block, &mut out, index, trimmed)?;
+                }
+                Step::Page { flush, in_click } => {
+                    let Some(Current::Page { last_index, page }) = current.as_mut() else {
+                        unreachable!("route sends page lines only to page blocks");
+                    };
+                    if flush && let Some(click) = page.click.take() {
+                        click.finish(&mut out)?;
+                    }
+                    out[index] = page_line(
+                        trimmed,
+                        Spot {
+                            line_no,
+                            index,
+                            indent,
+                            in_click,
+                        },
+                        page,
+                        &mut decimals.states,
+                    )?;
+                    *last_index = index;
+                }
+                Step::Orphan { after_effect } => {
+                    return Err(if after_effect {
+                        format!(
+                            "line {line_no}: an `effect` line has no body; put these lines under a rule or page"
+                        )
+                    } else {
+                        format!("line {line_no}: expected `name(a, b)` or `page Name` first")
+                    });
+                }
             }
-            Step::Orphan { after_effect } => {
-                return Err(if after_effect {
-                    format!(
-                        "line {line_no}: an `effect` line has no body; put these lines under a rule or page"
-                    )
-                } else {
-                    format!("line {line_no}: expected `name(a, b)` or `page Name` first")
-                });
+            Ok(())
+        };
+        if let Err(error) = read() {
+            errors.push(error);
+            broken = true;
+            match current.as_mut() {
+                // Stand in for the line, so the lines after it read as usual.
+                Some(Current::Rule(block)) => block.stand_in(index, trimmed),
+                _ => {
+                    current = None;
+                    skipping = true;
+                }
             }
         }
     }
 
     match current {
-        Some(block) => block.finish(&mut out, &mut decimals)?,
+        Some(_) if broken => {}
+        Some(block) => {
+            if let Err(error) = block.finish(&mut out, &mut decimals) {
+                errors.push(error);
+            }
+        }
+        None if !errors.is_empty() => {}
         None if out.iter().all(String::is_empty) => {
             return Err("expected `name(a, b)` or `page Name`".to_string());
         }
         None => {}
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
     }
     Ok((out.join("\n"), decimals))
 }
@@ -458,6 +527,13 @@ fn rule_line(
     trimmed: &str,
 ) -> Result<(), String> {
     let line_no = index + 1;
+    // Both sides of `->` at once, so one run shows what is wrong with each.
+    let sides = trimmed.contains("->").then_some(trimmed);
+    if let Some(advice) =
+        crate::habits::answer(trimmed).or_else(|| sides.and_then(crate::habits::expression))
+    {
+        return Err(format!("line {line_no}: {advice}"));
+    }
     let ctx = Ctx {
         signed: block.signed,
         decimals: block.decimals,
@@ -510,28 +586,13 @@ fn rule_line(
         // `->` always has something on its left, so it reads as "if this, the answer is".
         let condition = match condition.trim() {
             "" => {
-                let word = if block.rules.is_empty() {
-                    "always"
-                } else {
-                    "else"
-                };
                 return Err(format!(
-                    "line {line_no}: write `{word} -> {}`; `->` needs a condition, `else`, or `always` before it",
+                    "line {line_no}: write `else -> {}`; `->` needs a condition or `else` before it",
                     value.trim()
                 ));
             }
-            "else" if block.rules.is_empty() => {
-                return Err(format!(
-                    "line {line_no}: `else` follows other `->` lines; for a rule with one answer write `always -> {}`",
-                    value.trim()
-                ));
-            }
-            "always" if !block.rules.is_empty() => {
-                return Err(format!(
-                    "line {line_no}: `always` is for a rule with one answer; after other `->` lines write `else -> {}`",
-                    value.trim()
-                ));
-            }
+            // One word for the last line. `always`, its older name in a rule
+            // with one answer, reads the same.
             "else" | "always" => None,
             condition => Some(expr(condition)?),
         };
@@ -603,7 +664,10 @@ fn rule_line(
         });
     } else {
         return Err(format!(
-            "line {line_no}: expected `need ...`, `name = value`, `condition -> value`, `else -> value`, `always -> value`, `promise ...`, or `example name(...) is ...`"
+            "line {line_no}: {}",
+            crate::habits::line(trimmed, &block.name).unwrap_or_else(|| {
+                "expected `need ...`, `name = value`, `condition -> value`, `else -> value`, `promise ...`, or `example name(...) is ...`".to_string()
+            })
         ));
     }
     Ok(())
@@ -1364,6 +1428,21 @@ fn check_calls(expr: &SpecExpr, check: &dyn Fn(&str) -> Result<(), String>) -> R
     Ok(())
 }
 
+/// Whether an answer or a `need` line of `contract` calls `name`.
+pub(crate) fn calls(contract: &Contract, name: &str) -> bool {
+    let clauses = contract.requires.iter().chain(&contract.ensures);
+    let other = |callee: &str| {
+        if callee == name {
+            Err(String::new())
+        } else {
+            Ok(())
+        }
+    };
+    clauses
+        .into_iter()
+        .any(|clause| check_calls(clause, &other).is_err())
+}
+
 /// Moves a value stored with `from` decimal places to `to` places.
 fn change_places(expr: SpecExpr, from: u32, to: u32) -> SpecExpr {
     let (op, factor) = match from.cmp(&to) {
@@ -1783,6 +1862,21 @@ struct Rule {
 const TEXT_MARK: &str = "#text:";
 
 impl Block {
+    /// Takes the place of a line that could not be read.
+    fn stand_in(&mut self, index: usize, line: &str) {
+        if let Some((name, _)) = named_value(line) {
+            self.names.push((name.to_string(), "(0)".to_string()));
+        } else if let Some((condition, _)) = line.split_once("->") {
+            let last = matches!(condition.trim(), "else" | "always");
+            self.rules.push(Rule {
+                index,
+                line_no: index + 1,
+                condition: (!last).then(|| "true".to_string()),
+                value: "0".to_string(),
+            });
+        }
+    }
+
     fn finish(mut self, out: &mut [String], decimals: &mut Decimals) -> Result<(), String> {
         let texts = self
             .rules
@@ -1811,7 +1905,7 @@ impl Block {
         }
         let Some(last) = self.rules.last() else {
             return Err(format!(
-                "line {}: add an answer line, like `always -> value`",
+                "line {}: add an answer line, like `else -> value`",
                 self.name_line
             ));
         };
@@ -1826,7 +1920,7 @@ impl Block {
             .find(|rule| rule.condition.is_none())
         {
             return Err(format!(
-                "line {}: the `else` or `always` line must be the last line",
+                "line {}: the `else` line must be the last line",
                 rule.line_no
             ));
         }
@@ -2104,6 +2198,9 @@ fn expression(text: &str, line_no: usize, ctx: &Ctx) -> Result<String, String> {
     }
     if text.len() > MAX_EXPRESSION_TEXT {
         return Err(too_long(line_no));
+    }
+    if let Some(advice) = crate::habits::expression(text) {
+        return Err(format!("line {line_no}: {advice}"));
     }
     let depth = paren_depth(text, line_no)?;
     if depth > 0 {
@@ -3018,7 +3115,9 @@ fn out_of_range(
         if max > i128::from(u32::MAX) || facts.decimals {
             lower
         } else {
-            format!("{lower}, or add `with big numbers`")
+            format!(
+                "{lower}, or add `with big numbers` to the name line: `{name}(...) with big numbers`"
+            )
         }
     } else {
         let lines: Vec<String> = open
@@ -3494,22 +3593,21 @@ mod tests {
         assert!(
             translate("f(x)\n  -> x\n")
                 .unwrap_err()
-                .contains("write `always -> x`")
+                .contains("write `else -> x`")
         );
         assert!(
             translate("f(x)\n  x > 1 -> 1\n  -> x\n")
                 .unwrap_err()
                 .contains("write `else -> x`")
         );
-        assert!(
-            translate("f(x)\n  else -> x\n")
-                .unwrap_err()
-                .contains("always -> x")
+        // `else` and `always` are one word for the last line.
+        assert_eq!(
+            translate("f(x)\n  else -> x\n"),
+            translate("f(x)\n  always -> x\n")
         );
-        assert!(
+        assert_eq!(
+            translate("f(x)\n  x > 1 -> 1\n  else -> x\n"),
             translate("f(x)\n  x > 1 -> 1\n  always -> x\n")
-                .unwrap_err()
-                .contains("else -> x")
         );
         assert!(
             translate("f(x)\n  always -> x\n  need x <= 1\n")

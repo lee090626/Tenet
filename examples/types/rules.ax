@@ -21,7 +21,7 @@ shipping(size: Size, weight)
 subtotal(order: Order)
   need order.price <= 10000000
   need order.quantity <= 100
-  always -> order.price * order.quantity
+  else -> order.price * order.quantity
 
 # 주문 합계: 10만 원 이상이면 배송비 없음
 total(order: Order, weight)

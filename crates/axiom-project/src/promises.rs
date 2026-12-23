@@ -44,6 +44,43 @@ pub struct LinkedPromise {
 }
 
 impl Project {
+    /// The `.ax` files in the project folder that this project never read, so
+    /// nothing about them was checked. Folders that are another project, build
+    /// output or hidden are left out, and so are links.
+    pub fn unread_files(&self) -> Result<Vec<PathBuf>, String> {
+        let root = canonical(&self.config.root)?;
+        let promises = root.join(PROMISES);
+        let mut unread = Vec::new();
+        let mut folders = vec![root];
+        while let Some(folder) = folders.pop() {
+            let read = |error| format!("cannot read {}: {error}", folder.display());
+            for entry in fs::read_dir(&folder).map_err(read)? {
+                let entry = entry.map_err(read)?;
+                let kind = entry.file_type().map_err(read)?;
+                let path = entry.path();
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.starts_with('.') {
+                    continue;
+                }
+                if kind.is_dir() {
+                    let skipped = matches!(&*name, "dist" | "target" | "node_modules");
+                    if !skipped && super::config_in(&path).is_none() {
+                        folders.push(path);
+                    }
+                } else if kind.is_file()
+                    && path.extension().is_some_and(|extension| extension == "ax")
+                    && path != promises
+                    && !self.files.contains(&path)
+                {
+                    unread.push(path);
+                }
+            }
+        }
+        unread.sort();
+        Ok(unread)
+    }
+
     /// Where the project's promises file is, or would be.
     pub fn promises_path(&self) -> PathBuf {
         self.config.root.join(PROMISES)

@@ -60,7 +60,6 @@ struct ProofCacheOptions {
     timeout: Option<Duration>,
     max_candidates: usize,
     max_memory_bytes: usize,
-    accept_written: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -201,6 +200,12 @@ fn build_project(
     emit: Option<&Emit>,
     lean: bool,
 ) -> Result<BuildResult, String> {
+    match unread_files(project, None) {
+        // The dev server watches only the files in use, so it could not tell
+        // when the extra file is gone.
+        Err(error) if dev_runtime => eprintln!("warning: {error}"),
+        checked => checked?,
+    }
     let compiled = compile_contracts_with_cache(
         project,
         cache,
@@ -373,8 +378,38 @@ fn lean_paths(dir: &Path, names: &[&str]) -> Result<Vec<PathBuf>, String> {
 
 /// Proves the project's rules and promises; `promises` is another promises
 /// file the rules must also keep.
+/// Fails when the project folder has `.ax` files the project does not use:
+/// passing would read as if they were proven too. `given` is a promises file
+/// named on the command line, which is checked on its own.
+fn unread_files(project: &Project, given: Option<&Path>) -> Result<(), String> {
+    let given = given.and_then(|path| fs::canonicalize(path).ok());
+    let root = fs::canonicalize(&project.config.root)
+        .map_err(|error| format!("cannot read the project folder: {error}"))?;
+    let shown = |path: &Path| {
+        path.strip_prefix(&root)
+            .unwrap_or(path)
+            .display()
+            .to_string()
+    };
+    let unread: Vec<String> = project
+        .unread_files()?
+        .into_iter()
+        .filter(|path| Some(path) != given.as_ref())
+        .map(|path| format!("{}: NOT CHECKED: nothing uses this file", shown(&path)))
+        .collect();
+    if unread.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{}\nhint: import its rules in {} (`from name: rule`), or delete the file or move it out of the project folder",
+        unread.join("\n"),
+        shown(&project.config.entry)
+    ))
+}
+
 pub fn check(config_path: &Path, promises: Option<&Path>) -> Result<(), String> {
     let project = axiom_project::load(config_path)?;
+    unread_files(&project, promises)?;
     let compiled = compile_contracts(&project)?;
     crate::promises::check(&project, promises)?;
     println!("project: {}", config_path.display());
@@ -466,10 +501,7 @@ fn compile_contracts(project: &Project) -> Result<Vec<CompiledFunction>, String>
     compile_contracts_with_cache(
         project,
         &mut cache,
-        axiom_synth::SynthesisOptions {
-            accept_written: true,
-            ..Default::default()
-        },
+        axiom_synth::SynthesisOptions::default(),
         VERIFIED_SEMANTICS_VERSION,
     )
 }
@@ -870,7 +902,6 @@ fn proof_cache_key(
             timeout: options.timeout,
             max_candidates: options.max_candidates,
             max_memory_bytes: options.max_memory_bytes,
-            accept_written: options.accept_written,
         },
         dependencies,
     }))

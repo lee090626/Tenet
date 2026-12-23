@@ -4,5 +4,5 @@ from lib/tax: charge, Order
 bill(order: Order)
   need order.price <= 10000
   need order.quantity <= 100
-  always -> order.price * order.quantity + charge(order)
+  else -> order.price * order.quantity + charge(order)
   promise answer >= order.price * order.quantity

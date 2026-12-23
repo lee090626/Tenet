@@ -2,4 +2,4 @@
 increment(count)
   need count < 1000000
 
-  always -> count + 1
+  else -> count + 1

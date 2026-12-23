@@ -12,7 +12,7 @@ per_person(total, people)
   need total <= 10000000
   need people >= 1 and people <= 50
   each = up(total / people)
-  always -> up(each / 100) * 100
+  else -> up(each / 100) * 100
 ```
 
 ## Features

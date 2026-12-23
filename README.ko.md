@@ -27,13 +27,6 @@ Tenet은 AI 코딩 에이전트가 쓰는 언어입니다. 가격, 수수료, �
 
 아직 모자란 점:
 
-- **검사 결과가 컴퓨터에 따라 다를 수 있습니다.** 약속 검사와 `tenet diff`는 실제 시간으로
-  10초가 지나면 멈춥니다. 그래서 어려운 것은 빠른 컴퓨터에서는 통과하고 느린 컴퓨터에서는 판단하지
-  못할 수 있습니다. 증명하지 못한 것을 통과시키지는 않습니다.
-- **무엇을 고칠지 말하지 않는 오류가 있습니다.** `&&`를 썼을 때나 이름을 잘못 적었을 때가
-  그렇습니다.
-- **`tenet check`는 아무도 가져다 쓰지 않는 `.ax` 파일을 알려주지 않습니다.** 읽지도 않은 파일을
-  에이전트가 검사된 것으로 여길 수 있습니다.
 - **시험한 가장 약한 모델은 Haiku입니다.** 더 작은 모델로는 시험하지 않았습니다.
 
 ---
@@ -48,7 +41,7 @@ per_person(total, people)
   need total <= 10000000
   need people >= 1 and people <= 50
   each = up(total / people)
-  always -> up(each / 100) * 100
+  else -> up(each / 100) * 100
 ```
 
 빌드:
@@ -81,17 +74,17 @@ per_person(10001, 0); // throws RangeError: per_person: input violates a require
  .ax rule ──► axiom-parser ──► contract IR
                                    │
                                    ▼
-                  axiom-synth: cost-ordered candidate search  ◄─┐
-                                   │ candidate (AMI)            │ counterexample
-                                   ▼                            │
-                  axiom-verify: Z3 query  ∃x. candidate(x) ≠ spec(x)
+                  axiom-synth: the answer as the rule writes it
+                                   │ expression (AMI)
+                                   ▼
+                  axiom-verify: Z3 query  ∃x. expression(x) ≠ rule(x)
                                    │ UNSAT = proven for all inputs
                                    ▼
             emitters: WASM (direct binary) · JS/TS · Rust · Python · Go
 ```
 
 - **답을 직접 쓴 규칙** (`->` 줄): 쓴 답을 작은 비트벡터 식 트리인 AMI로 바꾸고
-  먼저 규칙과 같다는 것을 증명합니다. 그다음 탐색은 더 싼 동치 후보만 찾습니다.
+  규칙과 같다는 것을 증명합니다. 만들어지는 코드는 쓴 답을 그대로 계산하고, 다른 식으로 바꾸지 않습니다.
 - **성질만 쓴 계약** (답을 쓰지 않음. 엔진의 자체 테스트에만 남아 있고 `.ax` 파일에는 쓸 수 없음): WASM 명령 비용 순서로 후보를 나열하고, Z3가
   찾은 반례를 다시 걸러내는 조건으로 넣습니다 (CEGIS). 예: `ensures result == x *% 8`
   에서 `x << 3`을 찾아 2³²개 입력 전부에서 같다고 증명합니다.
@@ -103,7 +96,7 @@ per_person(10001, 0); // throws RangeError: per_person: input violates a require
   ([proofs/lean](proofs/lean)). 각 규칙은 자기 단계만 SMT로 확인하면 됩니다.
 
 언어에는 음수, 고정 소수, 리스트, 레코드, 선택 타입, 텍스트 답, 여러 파일 모듈도
-있습니다. [규칙 쓰는 법](docs/writing-specs.md)을 보세요.
+있습니다. 에이전트는 [한 장 안내서](docs/quick-guide.md)(`tenet guide`로도 출력)부터 읽으면 되고, 전체는 [규칙 쓰는 법](docs/writing-specs.md)에 있습니다.
 
 ---
 

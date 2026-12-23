@@ -415,6 +415,9 @@ fn cli_build_fails_closed_for_unverified_callees() {
             .join("\n"),
     )
     .unwrap();
+    // A file nothing uses fails the build on its own.
+    fs::remove_file(positive.0.join("unsafe.ax")).unwrap();
+    fs::remove_file(positive.0.join("failed.ax")).unwrap();
     let positive_result = run_cli_build(&positive);
     assert_case(
         "cli_build_verified_shared_dag",
@@ -434,6 +437,7 @@ fn cli_build_fails_closed_for_unverified_callees() {
             .join("\n"),
     )
     .unwrap();
+    fs::remove_file(unsafe_case.0.join("failed.ax")).unwrap();
     let unsafe_result = run_cli_build(&unsafe_case);
     let expected_unsafe_diagnostic = format!(
         "{}:3:2: call-site precondition for positive in unsafe_root is not established",
