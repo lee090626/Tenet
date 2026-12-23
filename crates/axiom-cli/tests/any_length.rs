@@ -7,7 +7,7 @@ use std::{collections::HashMap, fs};
 
 use axiom_parser::{Contract, Fold, ListRule, Type, parse_module};
 
-mod support;
+use crate::support;
 use support::{axiom, build_example, next, run_go, run_js, run_lines, run_rust, temp_project};
 
 fn example() -> String {

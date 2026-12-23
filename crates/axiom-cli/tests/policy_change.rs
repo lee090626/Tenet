@@ -9,7 +9,7 @@ use std::{
     process::Command,
 };
 
-mod support;
+use crate::support;
 use support::{run_lines, temp_project};
 
 const VERIFIED: [&str; 6] = [

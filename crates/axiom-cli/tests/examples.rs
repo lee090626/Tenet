@@ -1,7 +1,7 @@
 //! `example` lines: a right one passes and a wrong one fails `check`, `build`
 //! and `dev`, for every kind of rule.
 
-mod support;
+use crate::support;
 use support::{axiom, temp_project};
 
 const TOML: &str = "[project]\nentry = \"rules.ax\"\n";

@@ -1,7 +1,7 @@
 //! `promises.ax`: which promises pass, what a broken one prints, and that no
 //! change to the rules or to the promises file gets past `--promises`.
 
-mod support;
+use crate::support;
 
 use std::{fs, path::Path};
 

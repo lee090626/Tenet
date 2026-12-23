@@ -4,7 +4,7 @@
 
 use std::{fs, path::Path, process::Command};
 
-mod support;
+use crate::support;
 use support::{axiom, temp_project};
 
 fn project(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {

@@ -4,7 +4,7 @@
 
 use std::{fs, path::PathBuf, process::Command};
 
-mod support;
+use crate::support;
 
 /// The Node script: the built page in [`support::PAGE_DOM`], then the checks.
 fn runtime() -> String {

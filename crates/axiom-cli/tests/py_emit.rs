@@ -4,7 +4,7 @@
 
 use axiom_parser::parse_module;
 
-mod support;
+use crate::support;
 use support::{
     PYTHON_NUMBERS, big_number_cases, build_rules, case_lines, run_python, settle_lines,
 };

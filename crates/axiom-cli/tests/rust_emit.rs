@@ -1,7 +1,7 @@
 //! `tenet build --emit rust`: the emitted module compiles with rustc, list
 //! rules take arrays, and `settle` matches the AMI evaluator on random balances.
 
-mod support;
+use crate::support;
 use support::{build_rules, run_rust, settle_lines};
 
 const MAIN: &str = r#"mod contracts;

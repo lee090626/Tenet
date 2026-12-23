@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use axiom_parser::{Contract, Type, parse_module};
 
-mod support;
+use crate::support;
 use support::{big_number_cases, build_rules, case_lines, go, go_module, run_lines, settle_lines};
 
 /// Builds `rules` with `--emit go` and lays out a module `t` with the

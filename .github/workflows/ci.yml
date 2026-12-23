@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -39,7 +40,25 @@ jobs:
           - shard: 3
     steps:
       - uses: actions/checkout@v4
+      # A pull request that changes only Markdown or the extension's version
+      # runs only the tests that read those files. A push to main, and any
+      # doubt about what changed, runs everything.
+      - name: Choose the tests
+        id: tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          run=all
+          if [ -n "$PR" ] \
+            && files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') \
+            && [ -n "$files" ] \
+            && ! grep -qvE '\.md$|^editors/vscode/package\.json$' <<< "$files"; then
+            run=docs
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
       - name: Cache Rust dependencies
+        if: steps.tests.outputs.run == 'all' || matrix.shard == 1
         uses: Swatinem/rust-cache@v2
         with:
           # Every shard builds the same thing, so they share one cache.
@@ -48,11 +67,38 @@ jobs:
           # per-branch copies pushed the repository past its 10GB cache limit.
           save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
       - name: Install cargo-nextest
+        if: steps.tests.outputs.run == 'all' || matrix.shard == 1
         uses: taiki-e/install-action@nextest
+      - name: Run the tests that read documents
+        if: steps.tests.outputs.run == 'docs' && matrix.shard == 1
+        run: cargo nextest run --locked -p axiom-cli --test all -E 'test(/^(readme_facts|error_pattern)::/)'
+      # The Go tests compile Go's standard library; unchanged, it is compiled
+      # once per Go version, on main.
+      - name: Read the Go version
+        if: steps.tests.outputs.run == 'all'
+        id: go
+        run: echo "version=$(go env GOVERSION)" >> "$GITHUB_OUTPUT"
+      - name: Restore Go's compiled standard library
+        if: steps.tests.outputs.run == 'all'
+        id: go_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: target/tmp/gocache
+          key: go-std-${{ runner.os }}-${{ steps.go.outputs.version }}
+      - name: Compile Go's standard library
+        if: github.ref == 'refs/heads/main' && matrix.shard == 1 && steps.go_cache.outputs.cache-hit != 'true'
+        run: GOCACHE="$PWD/target/tmp/gocache" go build std
+      - name: Save Go's compiled standard library
+        if: github.ref == 'refs/heads/main' && matrix.shard == 1 && steps.go_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: target/tmp/gocache
+          key: go-std-${{ runner.os }}-${{ steps.go.outputs.version }}
       - name: Run tests
+        if: steps.tests.outputs.run == 'all'
         run: cargo nextest run --locked --workspace --partition slice:${{ matrix.shard }}/3
       - name: Run doctests
-        if: matrix.doctests
+        if: steps.tests.outputs.run == 'all' && matrix.doctests
         run: cargo test --locked --workspace --doc
 
   # Branch protection requires a check with this name; it passes only when

@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-mod support;
+use crate::support;
 use support::{build_example, run_go, run_lines};
 
 /// What every harness prints, one line per call.

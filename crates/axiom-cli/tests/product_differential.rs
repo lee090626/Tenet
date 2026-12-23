@@ -11,7 +11,7 @@ use axiom_synth::{SynthesisOptions, check_requires, lower_requires, synthesize_w
 use axiom_verify::{PreconditionResult, ProofResult, check_preconditions, reference, verify};
 use serde_json::{Value, json};
 
-mod support;
+use crate::support;
 use support::first_product_fixture as fixture;
 
 struct Product {
