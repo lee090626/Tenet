@@ -18,6 +18,9 @@ pub struct SynthesisOptions {
     pub timeout: Option<Duration>,
     pub max_candidates: usize,
     pub max_memory_bytes: usize,
+    /// Take the rule's written answer once it is proven, without searching for
+    /// a cheaper form of it: for a check, which emits no code.
+    pub accept_written: bool,
 }
 
 impl Default for SynthesisOptions {
@@ -26,6 +29,7 @@ impl Default for SynthesisOptions {
             timeout: None,
             max_candidates: 50_000,
             max_memory_bytes: 64 * 1024 * 1024,
+            accept_written: false,
         }
     }
 }
@@ -225,6 +229,13 @@ fn search_with_options(
         // reject an answer the proof accepts.
         match verify(contract, &candidate)? {
             ProofResult::Verified => {
+                if options.accept_written {
+                    return Ok(SynthesisResult::Found {
+                        candidate,
+                        diagnostic: None,
+                        candidates_checked: 1,
+                    });
+                }
                 written_cost = Some(axiom_wasm::instruction_cost(&candidate));
                 written_is_first = true;
                 first_verified = Some(candidate);
@@ -301,6 +312,14 @@ fn search_with_options(
             .map(estimated_candidate_bytes)
             .sum::<usize>();
         if estimated_memory > options.max_memory_bytes {
+            // The search only looks for a cheaper form of a proven answer.
+            if let Some(candidate) = first_verified {
+                return Ok(SynthesisResult::Found {
+                    candidate,
+                    diagnostic: None,
+                    candidates_checked: checked,
+                });
+            }
             return Ok(SynthesisResult::ResourceLimit {
                 candidates_checked: checked,
                 limit: options.max_memory_bytes,
@@ -370,6 +389,8 @@ fn search_with_options(
                         return Ok(result);
                     }
                 }
+                // A proven answer stands; this candidate is only not used.
+                ProofResult::SolverUnknown if first_verified.is_some() => {}
                 ProofResult::SolverUnknown => {
                     return Err(SOLVER_UNKNOWN.to_string());
                 }

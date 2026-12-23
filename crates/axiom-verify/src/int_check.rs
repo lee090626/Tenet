@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 
 use z3::{
-    DeclKind, Params, SatResult, Solver,
+    DeclKind, Params, SatResult, Solver, Tactic,
     ast::{Ast, Bool, Dynamic, Int},
 };
 
@@ -42,7 +42,9 @@ pub(crate) fn proves_unsat_within(solver: &Solver, timeout_ms: u32) -> bool {
     let Some((ranges, implications)) = lower_all(&conjuncts, is_signed(&conjuncts)) else {
         return false;
     };
-    let int_solver = Solver::new();
+    // `Solver::new` first rewrites integers to bit-vectors, which most of
+    // these questions do not need.
+    let int_solver = Tactic::new("smt").solver();
     let mut params = Params::new();
     params.set_u32("timeout", timeout_ms);
     int_solver.set_params(&params);
