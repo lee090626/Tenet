@@ -27,6 +27,11 @@ fn pow2(width: u32) -> Int {
 const TIMEOUT_MS: u32 = 1000;
 
 pub(crate) fn proves_unsat(solver: &Solver) -> bool {
+    proves_unsat_within(solver, TIMEOUT_MS)
+}
+
+/// [`proves_unsat`] for a caller with more time to spend.
+pub(crate) fn proves_unsat_within(solver: &Solver, timeout_ms: u32) -> bool {
     let mut conjuncts = Vec::new();
     for assertion in solver.get_assertions() {
         flatten_and(Dynamic::from_ast(&assertion), &mut conjuncts);
@@ -44,7 +49,7 @@ pub(crate) fn proves_unsat(solver: &Solver) -> bool {
     }
     let int_solver = Solver::new();
     let mut params = Params::new();
-    params.set_u32("timeout", TIMEOUT_MS);
+    params.set_u32("timeout", timeout_ms);
     int_solver.set_params(&params);
     for range in &lowering.ranges {
         int_solver.assert(range);

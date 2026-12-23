@@ -106,10 +106,12 @@ types, text answers and multi-file modules. See [writing specs](docs/writing-spe
 | Page effects (host calls) | **Unverified** | Marked `UNVERIFIED` in every build report |
 
 The proof says the code does what **the rule** says. Whether the rule says what
-you meant is for you to check. Two things help: an `example fee(50000) is 0`
+you meant is for you to check. Three things help: an `example fee(50000) is 0`
 line fails the build when the rule answers something else, and `tenet diff
 old.ax new.ax` shows an input whose answer a change moved, or proves that none
-did.
+did. And [`promises.ax`](docs/writing-specs.md#promises-between-rules) keeps
+what must stay true between rules, such as a refund that never exceeds the
+price, however an agent rewrites them.
 
 ---
 
