@@ -88,9 +88,13 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             platform: win32-x64
-          - os: macos-15
+          # Built on an Intel Mac: GitHub often has no Apple silicon runner
+          # free, and the 7.2.3 release failed four times waiting for one.
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             platform: darwin-arm64
+            cross: true
+            cache: aarch64-apple-darwin-on-intel
           - os: macos-15-intel
             target: x86_64-apple-darwin
             platform: darwin-x64
@@ -117,7 +121,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}-${{ github.event.repository.name }}
+          key: ${{ matrix.cache || matrix.target }}-${{ github.event.repository.name }}
           # Tags read main's copy; a tag's own copy is never read again.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The vendored Z3 build gets its own cache. rust-cache's key changes with
@@ -134,8 +138,8 @@ jobs:
             target/${{ matrix.target }}/release/build/z3-*
             target/${{ matrix.target }}/release/.fingerprint/z3-*
             target/${{ matrix.target }}/release/deps/*z3*
-          key: z3-${{ matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: z3-${{ matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-
+          key: z3-${{ matrix.cache || matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: z3-${{ matrix.cache || matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-
       - name: Build release CLI
         id: build_cli
         run: |
@@ -148,9 +152,19 @@ jobs:
             target/${{ matrix.target }}/release/build/z3-*
             target/${{ matrix.target }}/release/.fingerprint/z3-*
             target/${{ matrix.target }}/release/deps/*z3*
-          key: z3-${{ matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
+          key: z3-${{ matrix.cache || matrix.target }}-${{ github.event.repository.name }}-${{ env.RELEASE_RUST }}-${{ hashFiles('Cargo.lock') }}
+      # An Intel Mac cannot run the Apple silicon binary, so what can be read
+      # from the file is checked. macOS refuses an unsigned one.
+      - name: Check cross-built release CLI
+        if: matrix.cross
+        run: |
+          cli=target/${{ matrix.target }}/release/tenet
+          test "$(lipo -archs "$cli")" = arm64
+          codesign --verify --strict "$cli"
+          otool -L "$cli"
       - name: Smoke test native release CLI
         id: smoke_cli
+        if: ${{ !matrix.cross }}
         shell: bash
         env:
           # The smoke fixtures use the old syntax kept for internal tests.
