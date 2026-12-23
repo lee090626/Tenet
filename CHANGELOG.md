@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The fast integer proof gave up on a rule such as `days <= 3 -> 0` followed by `else -> amount * (days - 3)`, because `days - 3` can go below 0 in the branch not taken. Only the branch taken counts now, so promises and `tenet diff` on such rules are decided instead of timing out.
+
 ## 7.1.0 - 2026-12-22
 
 A minor release for changing rules safely: `tenet diff` shows what a change to a rule changed, and `example` lines keep the answers that must not change. Rules that built in 7.0.0 build and give the same answers, except `repeat` rules with decimals; see Changed.

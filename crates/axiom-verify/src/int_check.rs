@@ -2,7 +2,8 @@
 //! integer arithmetic, where Z3 handles `*` and `/` together far better.
 //!
 //! Sound: each top-level conjunct `A` becomes `exact(A) -> A_int`, where
-//! `exact(A)` says no operation in `A` wraps or divides by 0. A bit-vector
+//! `exact(A)` says no operation `A`'s value depends on wraps or divides by 0;
+//! of an `if`, only the branch taken counts. A bit-vector
 //! model makes every such implication true (if its operations are exact, the
 //! integer values equal the bit-vector values), so integer UNSAT means
 //! bit-vector UNSAT. Any other answer falls back to the bit-vector solver.
@@ -79,17 +80,30 @@ struct Lowering {
     ranges: Vec<Bool>,
     /// Exactness conditions of the conjunct being lowered.
     exact: Vec<Bool>,
-    memo: HashMap<Dynamic, Lowered>,
+    /// Each expression lowered so far, and when its value is exact.
+    memo: HashMap<Dynamic, (Lowered, Bool)>,
 }
 
 impl Lowering {
     fn lower(&mut self, expr: &Dynamic) -> Option<Lowered> {
+        let (lowered, exact) = self.lower_apart(expr)?;
+        self.exact.push(exact);
+        Some(lowered)
+    }
+
+    /// `expr` and when its value is exact, for the caller to add to
+    /// `self.exact`: a shared expression may be needed in one place and only
+    /// under a condition in another.
+    fn lower_apart(&mut self, expr: &Dynamic) -> Option<(Lowered, Bool)> {
         if let Some(done) = self.memo.get(expr) {
             return Some(done.clone());
         }
-        let lowered = self.lower_new(expr)?;
-        self.memo.insert(expr.clone(), lowered.clone());
-        Some(lowered)
+        let outer = std::mem::take(&mut self.exact);
+        let lowered = self.lower_new(expr);
+        let inner = std::mem::replace(&mut self.exact, outer);
+        let done = (lowered?, Bool::and(&inner));
+        self.memo.insert(expr.clone(), done.clone());
+        Some(done)
     }
 
     fn lower_new(&mut self, expr: &Dynamic) -> Option<Lowered> {
@@ -120,16 +134,16 @@ impl Lowering {
                 return Some(Lowered::Int(var));
             }
             // `ite` takes a Bool condition, so it is lowered before the operands
-            // are read as integers. Its exactness conditions come from the
-            // branches, which is conservative: no implication is weakened.
+            // are read as integers. Its value is that of the branch taken, so
+            // the other branch may wrap: `days <= 3 -> 0` does not need `days - 3`.
             if kind == DeclKind::Ite {
                 let condition = self.boolean(&expr.nth_child(0)?)?;
-                let (Lowered::Int(then), Lowered::Int(other)) = (
-                    self.lower(&expr.nth_child(1)?)?,
-                    self.lower(&expr.nth_child(2)?)?,
-                ) else {
+                let (then, then_exact) = self.lower_apart(&expr.nth_child(1)?)?;
+                let (other, other_exact) = self.lower_apart(&expr.nth_child(2)?)?;
+                let (Lowered::Int(then), Lowered::Int(other)) = (then, other) else {
                     return None;
                 };
+                self.exact.push(condition.ite(&then_exact, &other_exact));
                 return Some(Lowered::Int(condition.ite(&then, &other)));
             }
             let max = Int::sub(&[pow2(width), Int::from_u64(1)]);
@@ -263,6 +277,50 @@ mod tests {
         solver.assert(p.bvule(BV::from_u64(50, 32)));
         solver.assert(rounded.bvmul(&p).bvult(&t));
         assert!(proves_unsat(&solver));
+    }
+
+    /// `amount * (days - 3)` once `days` passes 3, and 0 before that.
+    fn late_fee(amount: &BV, days: &BV) -> BV {
+        let grace = BV::from_u64(3, 32);
+        let fee = amount
+            .bvmul(days.bvsub(&grace))
+            .bvudiv(BV::from_u64(100, 32));
+        days.bvule(&grace).ite(&BV::from_u64(0, 32), &fee)
+    }
+
+    #[test]
+    fn a_branch_not_taken_may_wrap() {
+        let (amount, a, b) = (bv("amount"), bv("a"), bv("b"));
+        let solver = Solver::new();
+        solver.assert(amount.bvule(BV::from_u64(10_000_000, 32)));
+        solver.assert(b.bvule(BV::from_u64(365, 32)));
+        solver.assert(a.bvule(&b));
+        solver.assert(late_fee(&amount, &a).bvugt(late_fee(&amount, &b)));
+        assert!(proves_unsat(&solver));
+    }
+
+    #[test]
+    fn a_wrap_is_kept_where_its_value_is_used() {
+        // The same `x - 3` is skipped by one `if` and used outside it: at
+        // x = 0 it wraps to a large value, so the assertion can hold.
+        let x = bv("x");
+        let less = x.bvsub(BV::from_u64(3, 32));
+        let small = x.bvule(BV::from_u64(3, 32));
+        let guarded = small.ite(&BV::from_u64(0, 32), &less);
+        for sum in [guarded.bvadd(&less), less.bvadd(&guarded)] {
+            let solver = Solver::new();
+            solver.assert(x.bvule(BV::from_u64(3, 32)));
+            solver.assert(sum.bvugt(BV::from_u64(100, 32)));
+            assert!(!proves_unsat(&solver));
+            assert_eq!(solver.check(), SatResult::Sat);
+        }
+
+        // The branch taken wraps.
+        let solver = Solver::new();
+        let taken = small.ite(&less, &BV::from_u64(0, 32));
+        solver.assert(taken.bvugt(BV::from_u64(100, 32)));
+        assert!(!proves_unsat(&solver));
+        assert_eq!(solver.check(), SatResult::Sat);
     }
 
     #[test]
