@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.2.3 - 2026-12-23
+
+A patch release for speed: `tenet build` is about four times faster on the examples in this repository. Rules, their answers and the generated code are the same as in 7.2.2.
+
+### Changed
+
+- `tenet build` rules out most of the cheaper code it could use before building it, and skips code that costs more than the rule's own answer (#299).
+- `tenet build --lean` runs up to four `lean` processes at once, so a project with many rules is proven four to six times faster. It uses more memory while it runs. A single hard rule takes as long as before (#299).
+- `tenet check` finds the example it shows for each `->` line faster (#299).
+- Rules are proven on half of the processor's cores, or on up to four when there are fewer than eight. More only used processor time (#299).
+- `tenet dev` notices a saved file, and reloads the page, sooner (#299).
+
+### Fixed
+
+- With `--lean`, two rules whose names differ only in case no longer write the same `.lean` file on macOS and Windows (#299).
+
 ## 7.2.2 - 2026-12-23
 
 A patch release for speed: `tenet check` is about ten times faster on the rule files in this repository. Rules, their answers and the generated code are the same as in 7.2.1.
