@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.0.0 - 2026-12-24
+
+The bundled CLI lists every mistake it finds with what to write instead, and `tenet guide` prints the language on one page. A project with an `.ax` file that nothing uses now fails its check. Rules with one answer can be written `else -> value`. See the main changelog for details.
+
 ## 7.2.3 - 2026-12-23
 
 A patch release. The VS Code extension has no functional changes. The bundled CLI builds about four times faster; see the main changelog for details.

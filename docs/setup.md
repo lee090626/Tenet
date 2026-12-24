@@ -30,7 +30,7 @@ and smoke-tests the built CLI on Linux, Windows, and macOS before creating the
 release assets.
 
 A `v*` tag also publishes the CLI to npm (`npm install -g tenet-lang`, then
-`tenet`; `synthetix-cli` is published alongside during 7.x) and the extension to Open VSX. npm uses trusted
+`tenet`; `synthetix-cli` is still published alongside) and the extension to Open VSX. npm uses trusted
 publishing: each of `tenet-lang`, `synthetix-cli` and `synthetix-cli-<platform>` (Windows: `@lee090626/synthetix-cli-win32-x64`) names this
 repository (`lee090626/Tenet`) and `release.yml` as its trusted publisher on npmjs.com, with
 "Allow npm publish" checked, so no npm token is stored. The release workflow does not publish to the VSCode

@@ -9,11 +9,11 @@ Tenet은 AI 코딩 에이전트가 쓰는 언어입니다. 가격, 수수료, �
 **허용된 모든 입력에서** 증명하거나 거부합니다. 통과한 규칙은 JS/TS, Rust, Python, Go용
 평범한 라이브러리나 WebAssembly가 됩니다.
 
-**상태: 안정 버전 (7.2.3).** 처음부터 끝까지 동작하고 Linux, Windows, macOS용으로
+**상태: 안정 버전 (8.0.0).** 처음부터 끝까지 동작하고 Linux, Windows, macOS용으로
 배포되어 있습니다. [목적](#목적)을 아직 다 이루지는 못했고, 에이전트에게 도움이 되는지도
 입증되지 않았습니다. [실험](#실험-코딩-에이전트에게-이게-필요한가)과 [배운 것](#배운-것)을 보세요.
 
-> **7.0에서 이름이 Tenet으로 바뀌었습니다.** Synthetix와 `axiom` 명령은 이제 Tenet입니다: `tenet` 명령, `tenet.toml`, `tenet.*` VS Code 설정, npm 패키지 `tenet-lang`. 7.x 동안에는 옛 이름도 동작합니다: `axiom` 명령(npm으로 설치한 경우), `synthetix.toml`, `synthetix.*` 설정, `synthetix-cli` npm 패키지.
+> **7.0에서 이름이 Tenet으로 바뀌었습니다.** Synthetix와 `axiom` 명령은 이제 Tenet입니다: `tenet` 명령, `tenet.toml`, `tenet.*` VS Code 설정, npm 패키지 `tenet-lang`. 옛 이름도 아직 동작합니다: `axiom` 명령(npm으로 설치한 경우), `synthetix.toml`, `synthetix.*` 설정, `synthetix-cli` npm 패키지.
 
 ---
 
