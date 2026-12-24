@@ -371,8 +371,8 @@ fn a_rule_file_named_promises_still_works() {
 }
 
 #[test]
-fn checking_the_file_alone_says_where_to_check_it() {
+fn checking_the_file_alone_checks_the_project() {
     let dir = project("alone", RULES, PROMISES);
     let (ok, text) = axiom(&dir, &["check", "promises.ax"]);
-    assert!(!ok && text.contains("run `tenet check` in"), "{text}");
+    assert!(ok && text.contains("promise holds: "), "{text}");
 }

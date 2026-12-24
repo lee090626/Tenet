@@ -34,7 +34,7 @@ pub const MAX_EXPR_DEPTH: usize = 200;
 /// The most nodes one expression may have after its rule calls are inlined.
 /// Each call copies the called rule's body, so a rule calling the one before
 /// it twice doubles in size; this stops that before any proof starts.
-pub const MAX_EXPR_NODES: usize = 20_000;
+pub const MAX_EXPR_NODES: usize = 200_000;
 /// Bump when verified expression, type, or lowering semantics change.
 pub const VERIFIED_SEMANTICS_VERSION: &str = "v6.4-wide-words";
 

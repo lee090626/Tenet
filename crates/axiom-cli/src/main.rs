@@ -68,7 +68,7 @@ usage:
   tenet init [<folder>] [--emit js|rust|python|go]
   tenet new <directory>
   tenet dev [--port N] [--no-open] [--once]
-  tenet check <contract.ax>
+  tenet check <rules.ax>
   tenet analyze <contract.ax> [--timeout-ms N] [--report report.json]
   tenet diff <old.ax> <new.ax> [--timeout-ms N]
   tenet check [--promises promises.ax] [--report check.json]
@@ -178,6 +178,9 @@ fn check_command(args: &[String]) -> Result<(), String> {
         return result;
     }
     let input = single_input(args, "check")?;
+    if needs_project(input)? {
+        return web::check_file(Path::new(input));
+    }
     let contract = read_contract(input)?;
     let contract_check = axiom_verify::check_contract(&contract)?;
     if !matches!(contract_check, axiom_verify::ContractCheck::Valid) {
@@ -973,6 +976,24 @@ fn synthesize(
         diagnostic.map(|value| value.status_name().to_string()),
         candidates_checked,
     ))
+}
+
+/// Whether the file is more than one rule that stands alone: it holds several,
+/// takes some from other files, promises something about them, or has a list of
+/// any length.
+fn needs_project(input: &str) -> Result<bool, String> {
+    let source =
+        fs::read_to_string(input).map_err(|error| format!("cannot read {input}: {error}"))?;
+    if axiom_parser::has_promises(&source) || !axiom_parser::from_files(&source).is_empty() {
+        return Ok(true);
+    }
+    // A file with mistakes: `read_contract` shows them.
+    Ok(axiom_parser::simple::is_simple(&source)
+        && axiom_parser::parse_module(&source).is_ok_and(|module| {
+            let rules = module.contracts.iter();
+            let rules = rules.filter(|c| c.kind != axiom_parser::DeclarationKind::Extern);
+            rules.clone().count() != 1 || rules.clone().any(|rule| rule.list.is_some())
+        }))
 }
 
 fn read_contract(input: &str) -> Result<axiom_parser::Contract, String> {

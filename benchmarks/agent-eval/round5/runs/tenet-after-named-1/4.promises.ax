@@ -1,0 +1,32 @@
+# The policies in POLICY.md, proven for every order the rules accept.
+from rules: goods, member_off, coupon_off, paid_goods, points, commission, refund, points_back, monthly, first_month, order_total, late_fee, seller_pay
+
+promise policy_1(price, qty, tier, coupon)
+  member_off(price, qty, tier) + coupon_off(price, qty, tier, coupon) <= goods(price, qty)
+
+promise policy_2(price, qty, low, high, coupon)
+  need low <= high
+  paid_goods(price, qty, high, coupon) <= paid_goods(price, qty, low, coupon)
+
+promise policy_3(price, qty, tier, coupon)
+  points(price, qty, tier, coupon) <= commission(price, qty, tier, coupon)
+
+promise policy_4(price, qty, tier, coupon, days)
+  refund(price, qty, tier, coupon, days) <= paid_goods(price, qty, tier, coupon)
+
+promise policy_5(price, qty, tier, coupon, days)
+  points_back(price, qty, tier, coupon, days) <= points(price, qty, tier, coupon)
+
+promise policy_6(price, qty, tier, coupon, remote, months)
+  need months <= 24
+  monthly(price, qty, tier, coupon, remote, months) * (months - 1) <= order_total(price, qty, tier, coupon, remote)
+
+promise policy_7(price, qty, tier, coupon, remote, days)
+  late_fee(price, qty, tier, coupon, remote, days) <= order_total(price, qty, tier, coupon, remote) / 10
+
+promise policy_8(price, qty, tier, coupon)
+  seller_pay(price, qty, tier, coupon) + commission(price, qty, tier, coupon) is paid_goods(price, qty, tier, coupon)
+
+promise policy_9(price, qty, tier, coupon, remote, months)
+  need months <= 24
+  first_month(price, qty, tier, coupon, remote, months) + monthly(price, qty, tier, coupon, remote, months) * (months - 1) is order_total(price, qty, tier, coupon, remote)

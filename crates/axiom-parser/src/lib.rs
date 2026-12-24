@@ -1,6 +1,7 @@
 //! Axiom Contract DSL Parser
 
 pub mod ast;
+mod errors;
 mod examples;
 mod habits;
 pub mod lexer;
@@ -31,7 +32,7 @@ pub fn parse(input: &str) -> Result<Contract, String> {
             .filter(|contract| contract.kind != DeclarationKind::Extern)
             .collect();
         let [contract] = <[Contract; 1]>::try_from(rules)
-            .map_err(|_| "expected exactly one rule in this file; for a file with several, run `tenet check` without a file name in the folder of its tenet.toml".to_string())?;
+            .map_err(|_| "this command takes a file with exactly one rule".to_string())?;
         validate_source(&contract, input)?;
         return Ok(contract);
     }
@@ -90,22 +91,11 @@ pub fn parse_module_with<B: Clone + PartialEq + Eq + std::hash::Hash>(
         return parse_module(input);
     }
     let (text, known) = types::with_imported_types(input, base, read, cache)?;
-    parse_module_known(&text, &known).map(|(module, _)| module)
+    errors::parse_all(&text, &known).map(|(module, _)| module)
 }
 
 pub fn parse_module(input: &str) -> Result<Module, String> {
-    parse_module_known(input, &[]).map(|(module, _)| module)
-}
-
-/// The first of several errors, with the source line below it. A file written
-/// out from another repeats some of its lines, and so their errors.
-fn first_error(error: String) -> String {
-    let mut lines = error.lines();
-    let first = lines.next().unwrap_or_default();
-    match lines.next() {
-        Some(source) if source.starts_with("  ") => format!("{first}\n{source}"),
-        _ => first.to_string(),
-    }
+    errors::parse_all(input, &[]).map(|(module, _)| module)
 }
 
 /// [`parse_module`], given the answer ranges of the rules `from` lines
@@ -120,8 +110,8 @@ pub(crate) fn parse_module_known(
         if let Some(expanded) =
             types::expand(input).map_err(|e| simple::show_source_line(e, input))?
         {
-            let (mut module, ranges) =
-                parse_module_known(&expanded.source, known).map_err(first_error)?;
+            let (mut module, ranges) = parse_module_known(&expanded.source, known)
+                .map_err(|error| errors::distinct(error, input))?;
             for record in expanded.records {
                 let first = &record.fields[0].1;
                 for contract in module.contracts.iter_mut().filter(|c| &c.name == first) {
@@ -154,8 +144,8 @@ pub(crate) fn parse_module_known(
         if let Some(expanded) =
             repeat::expand(input).map_err(|e| simple::show_source_line(e, input))?
         {
-            let (mut module, ranges) =
-                parse_module_known(&expanded.source, known).map_err(first_error)?;
+            let (mut module, ranges) = parse_module_known(&expanded.source, known)
+                .map_err(|error| errors::distinct(error, input))?;
             for (step, rule) in expanded.rules {
                 if let Some(contract) = module.contracts.iter_mut().find(|c| c.name == step) {
                     contract.repeat = Some(rule);
@@ -166,8 +156,8 @@ pub(crate) fn parse_module_known(
         if let Some(expanded) =
             lists::expand(input).map_err(|e| simple::show_source_line(e, input))?
         {
-            let (mut module, ranges) =
-                parse_module_known(&expanded.source, known).map_err(first_error)?;
+            let (mut module, ranges) = parse_module_known(&expanded.source, known)
+                .map_err(|error| errors::distinct(error, input))?;
             for (core, rule) in expanded.rules {
                 if let Some(contract) = module.contracts.iter_mut().find(|c| c.name == core) {
                     contract.list = Some(rule);

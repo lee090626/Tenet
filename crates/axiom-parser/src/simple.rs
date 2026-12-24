@@ -1541,7 +1541,7 @@ fn rescale(expr: SpecExpr, scale: u32) -> SpecExpr {
 ///
 /// `known` holds the answer ranges of rules checked earlier in the file, so
 /// `double(x) + 1` can use what `double` returns. The answer range of this
-/// rule is returned for the rules after it.
+/// rule, narrowed by its `promise` lines, is returned for the rules after it.
 pub fn check_ranges(
     contract: &Contract,
     known: &[(String, i128, i128)],
@@ -1581,7 +1581,24 @@ pub fn check_ranges(
             range(ensures, &facts, &contract.name)?;
         }
     }
-    Ok(answer)
+    // Its promises hold wherever it answers, or the build fails: callers may
+    // count on them, as when `promise answer <= 1000` bounds a division.
+    for promise in &contract.ensures {
+        if promise.result_equality().is_none() {
+            facts.learn(promise, true);
+        }
+    }
+    let promised = facts
+        .bounds
+        .iter()
+        .filter(|(name, _, _)| name == "result")
+        .fold(answer, |(low, high), (_, l, h)| (low.max(*l), high.min(*h)));
+    // A promise no answer meets is refuted by the proof, with an example.
+    Ok(if promised.0 <= promised.1 {
+        promised
+    } else {
+        answer
+    })
 }
 
 /// What is known about the inputs: value bounds and answers of earlier rules.
@@ -2747,6 +2764,7 @@ fn rewrite_one_division(
             "line {line_no}: {name} takes a division, like `{name}(price / 3)`"
         ));
     };
+    one_division(&text[open + 1..close], slash - open - 1, name, line_no)?;
     let top = divisions_within(
         text[open + 1..slash].trim(),
         name,
@@ -2762,6 +2780,47 @@ fn rewrite_one_division(
         nesting + 1,
     )?;
     Ok((rewrite(&top, &bottom)?, close + 1))
+}
+
+/// `up` and `round` round one division, the `/` at `slash` in `inside`. Any
+/// other reading of `up(1 + a / b)` or `up(a / b / c)` would be a guess.
+fn one_division(inside: &str, slash: usize, name: &str, line_no: usize) -> Result<(), String> {
+    let mut depth = 0;
+    let mut other = None;
+    // The last character that is not a space.
+    let mut before = None;
+    for (index, c) in inside.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            // A sign: `round(-x / 3)`, `round(x * -25 / 1000)`.
+            '-' if before.is_none_or(|c| "+-*/(,".contains(c)) => {}
+            '+' | '-' | '/' if depth == 0 && index != slash => other = other.or(Some(c)),
+            '*' if depth == 0 && index > slash => other = other.or(Some(c)),
+            // `a / b mod c` takes the remainder of the division.
+            'm' if depth == 0
+                && index > slash
+                && inside[index..].starts_with("mod ")
+                && inside[..index].ends_with([' ', ')']) =>
+            {
+                other = other.or(Some(c));
+            }
+            _ => {}
+        }
+        if !c.is_whitespace() {
+            before = Some(c);
+        }
+    }
+    let written = inside.trim();
+    match other {
+        None => Ok(()),
+        Some('/') => Err(format!(
+            "line {line_no}: `{name}({written})` divides twice, and the first division would round down; divide once, like `{name}(a / (b * c))`"
+        )),
+        Some(_) => Err(format!(
+            "line {line_no}: `{name}({written})` does more than one division; put brackets around each side, like `{name}((a + b) / (c * 2))`, or take the rest outside, like `{name}(a / b) + c`"
+        )),
+    }
 }
 
 /// Finds `name(` where `name` starts a word.
@@ -3105,7 +3164,15 @@ fn out_of_range(
     let hint = if open.is_empty() {
         let mut inputs = Vec::new();
         bounded_inputs(expr, facts, &mut inputs);
-        let lower = if inputs.is_empty() {
+        let lower = if let Some(rule) = called(expr) {
+            // A rule's range is worked out part by part, so it may be far too wide.
+            let mut lower =
+                format!("end `{rule}` with `promise answer <= limit` to say how far it reaches");
+            for input in &inputs {
+                lower += &format!(", or lower the `need` limit on `{input}`");
+            }
+            lower
+        } else if inputs.is_empty() {
             "change the numbers in it".to_string()
         } else {
             let names: Vec<String> = inputs.iter().map(|input| format!("`{input}`")).collect();
@@ -3127,6 +3194,18 @@ fn out_of_range(
         format!("add {}", lines.join(", "))
     };
     format!("{name}: `{op}` may go outside {min} to {max}{detail}; {hint}")
+}
+
+/// The first rule `expr` calls, by the name the author gave it.
+fn called(expr: &SpecExpr) -> Option<&str> {
+    match expr {
+        SpecExpr::Call(callee, _) => (!callee.contains("__")).then_some(callee.as_str()),
+        SpecExpr::Binary(_, left, right) => called(left).or_else(|| called(right)),
+        SpecExpr::If(condition, then, otherwise) => called(condition)
+            .or_else(|| called(then))
+            .or_else(|| called(otherwise)),
+        _ => None,
+    }
 }
 
 /// `expr` written back as rule text, when it is plain arithmetic on names,
@@ -3209,7 +3288,9 @@ fn bounded_inputs(expr: &SpecExpr, facts: &Facts, out: &mut Vec<String>) {
             bounded_inputs(left, facts, out);
             bounded_inputs(right, facts, out);
         }
-        SpecExpr::Call(_, args) => args.iter().for_each(|arg| bounded_inputs(arg, facts, out)),
+        SpecExpr::Call(callee, args) if !facts.calls.iter().any(|(rule, ..)| rule == callee) => {
+            args.iter().for_each(|arg| bounded_inputs(arg, facts, out))
+        }
         SpecExpr::If(condition, then, otherwise) => {
             bounded_inputs(condition, facts, out);
             bounded_inputs(then, facts, out);
@@ -3237,9 +3318,11 @@ fn unbounded_inputs(expr: &SpecExpr, facts: &Facts, through_if: bool, out: &mut 
             unbounded_inputs(left, facts, through_if, out);
             unbounded_inputs(right, facts, through_if, out);
         }
-        SpecExpr::Call(_, args) => args
-            .iter()
-            .for_each(|arg| unbounded_inputs(arg, facts, through_if, out)),
+        // What a rule is given does not change how far its answer is taken to reach.
+        SpecExpr::Call(callee, args) if !facts.calls.iter().any(|(rule, ..)| rule == callee) => {
+            args.iter()
+                .for_each(|arg| unbounded_inputs(arg, facts, through_if, out))
+        }
         SpecExpr::If(condition, then, otherwise) if through_if => {
             unbounded_inputs(condition, facts, through_if, out);
             unbounded_inputs(then, facts, through_if, out);
@@ -3762,6 +3845,59 @@ mod tests {
             error.contains("`a * 2` can reach -4000000000 (`a` is -2000000000 to 10)"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn up_and_round_take_exactly_one_division() {
+        let rule = |value: &str| {
+            crate::parse_module(&format!(
+                "f(a, b)\n  need a <= 1000\n  need b <= 1000 and b >= 1\n  else -> {value}\n"
+            ))
+        };
+        for wrong in [
+            "1 + a / b",
+            "a / b + 1",
+            "a / b * 2",
+            "a - 1 / b",
+            "a / 2 / b",
+            "a / 10 mod 3",
+        ] {
+            for name in ["up", "round"] {
+                let error = rule(&format!("{name}({wrong})")).unwrap_err();
+                assert!(error.contains(&format!("{name}({wrong})")), "{error}");
+            }
+        }
+        for right in ["a * 2 / b", "(a + 1) / b", "a / (b * 2)", "(a / 2) / b"] {
+            assert!(rule(&format!("up({right})")).is_ok(), "{right}");
+        }
+        assert!(rule("up(a / b) + round(a / b) * 2").is_ok());
+        // A sign is no subtraction, wherever it stands.
+        for value in ["a * -25 / 1000", "a / -3", "-a / 3"] {
+            let rule = format!(
+                "f(a) can be negative\n  need a <= 1000 and a >= -1000\n  else -> round({value})\n"
+            );
+            assert!(crate::parse_module(&rule).is_ok(), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_promise_bounds_the_answer_for_the_rules_that_use_it() {
+        let rules = |promise: &str| {
+            format!(
+                "left(a, b)\n  need a <= 1000 and a >= 1\n  need b <= 1000\n  else -> a * b / a\n{promise}\nmany(a, b)\n  need a <= 1000 and a >= 1\n  need b <= 1000\n  else -> left(a, b) * 4000000\n"
+            )
+        };
+        // 1000 * 4000000 fits.
+        assert!(crate::parse_module(&rules("  promise answer <= 1000\n")).is_ok());
+        let error = crate::parse_module(&rules("  promise answer <= 2000\n")).unwrap_err();
+        assert!(error.starts_with("many: `*` may go outside"), "{error}");
+        assert!(
+            error.contains("end `left` with `promise answer <= limit`"),
+            "{error}"
+        );
+        // One no answer meets says nothing about the range.
+        let error = crate::parse_module(&rules("  promise answer >= 4294967295\n"));
+        assert!(error.is_err());
     }
 
     #[test]

@@ -25,7 +25,7 @@ its lines are indented, in this order:
 | `name = value` | Names a step for the lines below. All of these come before the first `->` line |
 | `condition -> value` | The first line whose condition holds gives the answer |
 | `else -> value` | The answer for the rest. Always the last answer line, also when it is the only one |
-| `promise answer <= 7500` | Optional: proven for every input |
+| `promise answer <= 7500` | Optional: proven for every input. Rules that call this one can count on it |
 | `example fee(5) is 2` | Optional: a test |
 | `# note` | Ignored |
 
@@ -35,7 +35,7 @@ its lines are indented, in this order:
 |---|---|
 | `+ - * ( )` | As usual |
 | `a / b` | Divides and rounds down |
-| `up(a / b)`, `round(a / b)` | Divides and rounds up, or half up |
+| `up(a / b)`, `round(a / b)` | Divides once and rounds up, or half up |
 | `a mod b` | What is left after dividing |
 | `min(a, b)`, `max(a, b)` | The smaller, the larger |
 | `is`, `is not`, `<`, `<=`, `>`, `>=`, `and`, `or` | In conditions and `need` lines |

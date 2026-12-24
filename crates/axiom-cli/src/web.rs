@@ -410,12 +410,51 @@ fn unread_files(project: &Project, given: Option<&Path>) -> Result<(), String> {
 pub fn check(config_path: &Path, promises: Option<&Path>) -> Result<(), String> {
     let project = axiom_project::load(config_path)?;
     unread_files(&project, promises)?;
-    let compiled = compile_contracts(&project)?;
-    crate::promises::check(&project, promises)?;
     println!("project: {}", config_path.display());
+    check_loaded(&project, promises)
+}
+
+/// `tenet check FILE` for a file that is more than one rule. A file of a
+/// project is checked with the project, so its promises are too.
+pub fn check_file(path: &Path) -> Result<(), String> {
+    let source = fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let path = fs::canonicalize(path).map_err(|error| error.to_string())?;
+    let config = axiom_project::find_config(&path);
+    if axiom_parser::has_promises(&source) {
+        let config = config?;
+        let own = config.with_file_name(axiom_project::PROMISES);
+        let usual = fs::canonicalize(own).is_ok_and(|own| own == path);
+        return check(&config, (!usual).then_some(&*path));
+    }
+    let project = config.and_then(|config| Ok((axiom_project::load(&config)?, config)));
+    let apart = match &project {
+        Ok((project, config)) if project.files.contains(&path) => return check(config, None),
+        // The project's promises are about other rules.
+        Ok(_) => true,
+        Err(_) => false,
+    };
+    println!("file: {}", path.display());
+    let file = axiom_project::load_file(&path)?;
+    let compiled = compile_contracts(&file)?;
+    if !apart {
+        crate::promises::check(&file, None)?;
+    }
+    print_checked(&file, compiled.len());
+    Ok(())
+}
+
+fn check_loaded(project: &Project, promises: Option<&Path>) -> Result<(), String> {
+    let compiled = compile_contracts(project)?;
+    crate::promises::check(project, promises)?;
+    print_checked(project, compiled.len());
+    Ok(())
+}
+
+fn print_checked(project: &Project, compiled: usize) {
     println!("target: {}", project.config.target);
     println!("files: {}", project.files.len());
-    println!("contracts: {}", compiled.len());
+    println!("contracts: {compiled}");
     println!("pages: {}", project.pages.len());
     let contracts: Vec<_> = project.contracts.iter().map(|l| &l.contract).collect();
     for notes in crate::all_rule_notes(&contracts) {
@@ -423,7 +462,6 @@ pub fn check(config_path: &Path, promises: Option<&Path>) -> Result<(), String> 
     }
     crate::print_verified_status();
     println!("verified: true");
-    Ok(())
 }
 
 pub fn dev(config_path: &Path, port: u16, open_browser: bool, once: bool) -> Result<(), String> {
