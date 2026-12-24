@@ -1,0 +1,2 @@
+- total_fee: "large boxes" is ambiguous; read as size 2 (the "large" label), not size 3 (extra large), so only size 2 gets the 5% weight discount.
+- total_fee: "always charged in full" for islands is read as the island fee itself (island_fee) staying at 6000; the 20000 cap (policy 1, gives way: total_fee) lowers the total, so the island charge is not separately waived when the cap applies.

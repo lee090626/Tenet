@@ -1,0 +1,3 @@
+- refund: the request allows `amount` from 1, but policy 5 needs `refunded` to be 0 or at least 100, so a refund that leaves a total from 1 to 99 throws; I chose to keep policy 5 and throw.
+- cancel: "refunded is again the total" is read as the total given back so far (refunded + the part not refunded yet - 3000 = paid - 3000), not as refunded = paid; the 3000 fee stays with the shop.
+- cancel: when the part not refunded yet is over 3000 but would give back only 1 to 99 (paid 3001 to 3099, nothing refunded yet), policy 5 applies and cancel throws; I did not invent a give-way for it.

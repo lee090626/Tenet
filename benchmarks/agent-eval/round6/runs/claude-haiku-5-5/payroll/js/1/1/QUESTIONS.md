@@ -1,0 +1,3 @@
+- insurance: the request says insurance is 9% of gross with old night pay plus overtime; it takes no advance, so policy 1 cannot move it here (it is never reached, since advance_off gives way first and always has room). Not adjusted.
+- union_fee: same as insurance; the request gives its base, and policy 1 cannot move it here. Not adjusted.
+- employer_cost: the request does not say whether it uses the new gross; it uses the new gross plus insurance.

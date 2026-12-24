@@ -1,0 +1,1 @@
+- refund: the request allows `amount` from 1, but policy 5 needs `refunded` to be 0 or at least 100, so a refund that leaves a total from 1 to 99 throws; I chose to keep policy 5 and throw.

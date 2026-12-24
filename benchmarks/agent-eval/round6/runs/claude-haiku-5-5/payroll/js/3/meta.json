@@ -1,0 +1,57 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "payroll",
+ "arm": "js",
+ "time": 3,
+ "started": "2026-12-24T17:06:14.659Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "I did not add clamping code for the policies. They cannot be broken with these inputs: insurance (9%), union fee (1%), tax (5%) and advance_off (30%) total at most 45% of gross, and insurance and union fee use the smaller old gross. So the adjustment rules would never fire, and adding them would be dead code.",
+   "tool_calls": 6,
+   "tenet_runs": 0,
+   "duration_ms": 56480,
+   "total_cost_usd": 0.00913955,
+   "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 14239,
+    "cache_read_input_tokens": 86435,
+    "output_tokens": 10852
+   },
+   "permission_denials": []
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 5,
+   "tenet_runs": 0,
+   "duration_ms": 96692,
+   "total_cost_usd": 0.01623035,
+   "usage": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 23838,
+    "cache_read_input_tokens": 89505,
+    "output_tokens": 21133
+   },
+   "permission_denials": []
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 6,
+   "tenet_runs": 0,
+   "duration_ms": 35273,
+   "total_cost_usd": 0.005599740000000001,
+   "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 10177,
+    "cache_read_input_tokens": 49134,
+    "output_tokens": 6144
+   },
+   "permission_denials": []
+  }
+ }
+}

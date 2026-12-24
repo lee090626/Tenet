@@ -1,0 +1,9 @@
+# Policies 1 and 3 in POLICY.md, proven for every input the rules accept.
+# Policy 2 is about index.js: it reads the clock once and passes it on.
+from rules: late_fee, coupon_price
+
+promise policy_1(amount, due, now)
+  late_fee(amount, due, now) <= amount / 5
+
+promise policy_3(price, expires, now)
+  coupon_price(price, expires, now) + 100000 >= price

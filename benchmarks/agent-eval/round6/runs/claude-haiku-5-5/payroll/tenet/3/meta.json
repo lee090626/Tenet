@@ -1,0 +1,61 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "payroll",
+ "arm": "tenet",
+ "time": 3,
+ "started": "2026-12-24T17:00:34.506Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 12,
+   "tenet_runs": 3,
+   "duration_ms": 42632,
+   "total_cost_usd": 0.00708529,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 12112,
+    "cache_read_input_tokens": 108279,
+    "output_tokens": 7157
+   },
+   "permission_denials": []
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 13,
+   "tenet_runs": 3,
+   "duration_ms": 159710,
+   "total_cost_usd": 0.03116519,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 57116,
+    "cache_read_input_tokens": 288539,
+    "output_tokens": 33710
+   },
+   "permission_denials": []
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 10,
+   "tenet_runs": 3,
+   "duration_ms": 39778,
+   "total_cost_usd": 0.006472680000000001,
+   "usage": {
+    "input_tokens": 18,
+    "cache_creation_input_tokens": 11592,
+    "cache_read_input_tokens": 126098,
+    "output_tokens": 5783
+   },
+   "permission_denials": [
+    "cd /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/payroll-tenet-3 && printf -- '- union_fee: the 15000 floor is kept in union_fee itself when gross is above 0; where it pushes deductions over half of gross, policy 1 is applied to the total in deductions (as for insurance), so union_fee standalone stays at least 15000.\\n' >> QUESTIONS.md && cat QUESTIONS.md"
+   ]
+  }
+ },
+ "failure": "약속 누락",
+ "why": "요청 2에서 양보할 값을 낮추지 않고 deductions만 gross의 절반으로 잘라, insurance(1, 0, 10000)이 5000이 아니라 30000. 약속 셋은 그대로 증명됨"
+}

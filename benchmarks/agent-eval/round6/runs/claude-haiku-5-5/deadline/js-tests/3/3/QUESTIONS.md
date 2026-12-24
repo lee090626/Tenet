@@ -1,0 +1,2 @@
+- coupon_price: the 15% rate is chosen by the time of the call, not by the coupon's expiry
+- coupon_price: a coupon that expired before the weekend opening stays expired, even if the call falls inside it

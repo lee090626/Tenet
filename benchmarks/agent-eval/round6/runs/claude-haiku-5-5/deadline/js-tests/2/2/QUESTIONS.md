@@ -1,0 +1,2 @@
+- late_fee: the request does not say whether the first charged day is counted from `due` (so day 4 gets a full 1%) or restarts at 1% at the end of the grace period; I took the request literally: days count from `due`, so day 4 is 1%.
+- coupon_price: the request does not say whether a coupon expiring inside the weekend opening keeps the 15% rate only until the opening ends (taken here: yes, it stays valid to the opening's last second 01:59:59 and the discount is 15% while the opening lasts); the 100000 cap is applied to the 15% discount, so price 1000000 gets 100000 off.

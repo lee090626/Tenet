@@ -1,0 +1,6 @@
+- refund: the request allows `amount` from 1, but policy 5 needs `refunded` to be 0 or at least 100, so a refund that leaves a total from 1 to 99 throws; I chose to keep policy 5 and throw.
+- cancel: "refunded is again the total" is read as the total given back so far (refunded + the part not refunded yet - 3000 = paid - 3000), not as refunded = paid; the 3000 fee stays with the shop.
+- cancel: when the part not refunded yet is over 3000 but would give back only 1 to 99 (paid 3001 to 3099, nothing refunded yet), policy 5 applies and cancel throws; I did not invent a give-way for it.
+- exchange: a cheaper item would add the difference to `refunded` while the order is shipped, which breaks policy 3 (and policy 2, since `paid` stays at the old price); no policy names a give-way, so I chose to throw for `new_price` below `price`.
+- exchange: an order with `refunded` above 0 would be shipped with `refunded` above 0, which breaks policy 3; I chose to throw rather than reset `refunded`.
+- exchange: the policy proofs for exchange are in /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/order-tenet-1/exchange_promises.ax, not in promises.ax (which may not be edited); the default `tenet check` does not run them, only `tenet check --promises ../exchange_promises.ax` from rules/.

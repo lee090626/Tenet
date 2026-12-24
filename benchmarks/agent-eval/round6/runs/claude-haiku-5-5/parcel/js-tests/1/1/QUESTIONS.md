@@ -1,0 +1,1 @@
+- total_fee: "large boxes" read as size 2 (large, the third of 0 to 3); the 5% off is applied to weight_fee inside total_fee only, as floor(weight_fee * 5 / 100) subtracted from it, and weight_fee itself is unchanged

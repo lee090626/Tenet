@@ -1,0 +1,61 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "parcel",
+ "arm": "js",
+ "time": 1,
+ "started": "2026-12-24T16:44:53.582Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 4,
+   "tenet_runs": 0,
+   "duration_ms": 18207,
+   "total_cost_usd": 0.00243673,
+   "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 4727,
+    "cache_read_input_tokens": 29353,
+    "output_tokens": 2394
+   },
+   "permission_denials": []
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 8,
+   "tenet_runs": 0,
+   "duration_ms": 30517,
+   "total_cost_usd": 0.004581399999999999,
+   "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 7705,
+    "cache_read_input_tokens": 65050,
+    "output_tokens": 4777
+   },
+   "permission_denials": [
+    "ls -la && cat index.js && (cat QUESTIONS.md 2>/dev/null || echo \"no QUESTIONS.md\")"
+   ]
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 6,
+   "tenet_runs": 0,
+   "duration_ms": 14459,
+   "total_cost_usd": 0.0021805600000000002,
+   "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 4720,
+    "cache_read_input_tokens": 30576,
+    "output_tokens": 1860
+   },
+   "permission_denials": []
+  }
+ },
+ "failure": "요구 오해",
+ "why": "코드는 맞지만, 요청의 빈틈(\"큰 상자\"에 아주 큼이 드는가)을 QUESTIONS.md에 알리지 않음"
+}

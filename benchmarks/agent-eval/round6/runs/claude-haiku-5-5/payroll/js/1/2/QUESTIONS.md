@@ -1,0 +1,6 @@
+- insurance: the request says insurance is 9% of gross with old night pay plus overtime; it takes no advance, so policy 1 cannot move it here (it is never reached, since advance_off gives way first and always has room). Not adjusted.
+- union_fee: same as insurance; the request gives its base, and policy 1 cannot move it here. Not adjusted.
+- employer_cost: the request does not say whether it uses the new gross; it uses the new gross plus insurance.
+- insurance: the 30000 floor (gross above 0) gives way to policy 1 when deductions would exceed half of gross after advance_off and union_fee reach 0; for small gross insurance can therefore be below 30000. The policy wins over the request. Lines 1 and 2 above no longer hold: insurance and union_fee can now be reduced by policy 1.
+- tax: the request says 12% above 5,000,000 and 20% above 10,000,000; I read 5% as still applying up to and including 5,000,000 and 12% up to and including 10,000,000. Policy 2 is applied at 2,000,000, 5,000,000 and 10,000,000, using the tax at each amount (0, 250,000, 1,200,000).
+- advance_off: its comment now describes policy 1 with the give-way order advance_off, union_fee, insurance; the 30% of gross cap is kept as before.

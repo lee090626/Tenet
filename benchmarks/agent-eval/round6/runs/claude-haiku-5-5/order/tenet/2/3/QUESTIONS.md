@@ -1,0 +1,4 @@
+- refund: the request allows amount 1 to 99, but policy 5 says the refunded total is 0 or at least 100, so a refund whose new total is 1 to 99 throws (policy wins).
+- cancel: "refunded is again the total" is read as refunded = paid - 3000 after a cancel from shipped or delivered (earlier refunds count toward it); stages created and settled keep refunded = paid as before.
+- cancel: from shipped or delivered, a cancel whose given-back amount would make refunded 1 to 99 (refunded 0, paid 3001 to 3099) throws, since policy 5 names nothing that gives way (policy wins over the request).
+- exchange: a cheaper new item throws, since refunding the difference would leave a shipped order with refunded above 0 (policy 3) and paid not equal to price (policy 2); an order with refunded above 0 also throws, for the same reason.

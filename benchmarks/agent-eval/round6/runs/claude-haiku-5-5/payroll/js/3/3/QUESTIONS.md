@@ -1,0 +1,3 @@
+- insurance: "at least 30000" conflicts with policy 1 (deductions at most half of gross) when gross is small; chose policy 1 wins, so insurance is cut to half of gross minus tax.
+- tax: policy 2 cap at 5,000,000 and 10,000,000 uses the tax at that exact amount at the lower rate (250,000 and 1,200,000); chose that reading, with the cap applied at every rate change.
+- union_fee: "at least 15000" conflicts with policy 1 (deductions at most half of gross) when the limit is small; chose policy 1 wins, so union_fee is cut below 15000 after advance_off reaches 0.

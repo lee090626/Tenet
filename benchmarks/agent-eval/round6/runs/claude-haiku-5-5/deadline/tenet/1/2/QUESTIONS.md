@@ -1,0 +1,3 @@
+- late_fee: after the 3-day grace the days are counted from `due`, so the first charged day (day 4) is 4% at once, not 1%; I read the request literally.
+- coupon_price: 15% of a 1000000 price is 150000, more than policy 3 allows; I cap the discount at 100000 (policy 3 gives way), so for prices above 666666 the discount is less than 15%.
+- coupon_price: "a coupon that expires during these hours still works until they end" is read as covering only coupons that expire inside the same weekend window as `now`; a coupon that expired earlier (including in a previous week's window) gets no discount.

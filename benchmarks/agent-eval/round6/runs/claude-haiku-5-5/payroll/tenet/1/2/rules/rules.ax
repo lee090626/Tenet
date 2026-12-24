@@ -1,0 +1,123 @@
+# Payroll rules. All amounts are whole.
+
+#  Hours above 200 earn half the wage extra, rounded down once for all of them.
+base_pay(hours, wage)
+  need hours <= 300
+  need wage >= 10000 and wage <= 100000
+  hours > 200 -> hours * wage + (hours - 200) * wage / 2
+  else -> hours * wage
+  example base_pay(201, 10000) is 2015000
+
+# Extra pay for night hours: the full wage on top.
+night_pay(night, wage)
+  need night <= 300
+  need wage >= 10000 and wage <= 100000
+  else -> night * wage
+  example night_pay(3, 10001) is 30003
+
+# Gross with the old night pay (half the wage); insurance and union fee still use it.
+old_gross(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> base_pay(hours, wage) + night * wage / 2
+
+gross(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> base_pay(hours, wage) + night_pay(night, wage)
+  promise answer <= 100000000
+
+# Insurance before policy 1: 9% of old gross, at least 30000 where there is gross.
+insurance_before(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  gross(hours, night, wage) > 0 -> max(30000, old_gross(hours, night, wage) * 9 / 100)
+  else -> old_gross(hours, night, wage) * 9 / 100
+
+# Half of gross, rounded down, less tax: what insurance, union fee and advance_off may
+# take together (policy 1). Tax is never given way, and it is never above half of gross.
+room_for_deductions(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  tax(hours, night, wage) >= gross(hours, night, wage) / 2 -> 0
+  else -> gross(hours, night, wage) / 2 - tax(hours, night, wage)
+
+# Insurance gives way last under policy 1, so it is the room or its full amount.
+insurance(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> min(insurance_before(hours, night, wage), room_for_deductions(hours, night, wage))
+  promise answer <= 10000000
+
+# Room left for union fee once insurance is at its full amount (policy 1).
+room_after_insurance(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  insurance_before(hours, night, wage) >= room_for_deductions(hours, night, wage) -> 0
+  else -> room_for_deductions(hours, night, wage) - insurance_before(hours, night, wage)
+
+# Union fee gives way after advance_off, before insurance (policy 1).
+union_fee(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> min(old_gross(hours, night, wage) / 100, room_after_insurance(hours, night, wage))
+  promise answer <= 1000000
+
+# Room left for advance_off once insurance and union fee are at their full amounts (policy 1).
+room_after_union(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  old_gross(hours, night, wage) / 100 >= room_after_insurance(hours, night, wage) -> 0
+  else -> room_after_insurance(hours, night, wage) - old_gross(hours, night, wage) / 100
+
+# Nothing up to 2,000,000; above it 5% of everything, 12% of everything above 5,000,000,
+# and 20% of everything above 10,000,000. Policy 2 caps each jump: tax at 5,000,000 is
+# 250,000, so 12% is capped at pay - 4,750,000; tax at 10,000,000 is 1,200,000, so 20%
+# is capped at pay - 8,800,000.
+tax(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  pay = gross(hours, night, wage)
+  pay <= 2000000 -> 0
+  pay <= 5000000 -> min(pay * 5 / 100, pay - 2000000)
+  pay <= 10000000 -> min(pay * 12 / 100, pay - 4750000)
+  else -> min(pay * 20 / 100, pay - 8800000)
+  promise answer <= 20000000
+
+# What is taken back of money paid in advance. It gives way first under policy 1.
+advance_off(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> min(advance, min(gross(hours, night, wage) * 30 / 100, room_after_union(hours, night, wage)))
+  promise answer <= 3000000
+
+deductions(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> insurance(hours, night, wage) + union_fee(hours, night, wage) + tax(hours, night, wage) + advance_off(hours, night, wage, advance)
+
+net_pay(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> gross(hours, night, wage) - deductions(hours, night, wage, advance)
+
+employer_cost(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> gross(hours, night, wage) + insurance(hours, night, wage)

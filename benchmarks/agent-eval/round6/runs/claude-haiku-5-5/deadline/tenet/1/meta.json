@@ -1,0 +1,63 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "deadline",
+ "arm": "tenet",
+ "time": 1,
+ "started": "2026-12-24T16:34:19.848Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 17,
+   "tenet_runs": 4,
+   "duration_ms": 72029,
+   "total_cost_usd": 0.01175457,
+   "usage": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 17340,
+    "cache_read_input_tokens": 202267,
+    "output_tokens": 12523
+   },
+   "permission_denials": [
+    "for f in rules/promises.ax rules/rules.ax rules/tenet.toml POLICY.md index.js package.json; do echo \"=== $f\"; cat \"$f\"; echo; done"
+   ]
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 12,
+   "tenet_runs": 4,
+   "duration_ms": 77892,
+   "total_cost_usd": 0.013100810000000001,
+   "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 19750,
+    "cache_read_input_tokens": 244371,
+    "output_tokens": 13409
+   },
+   "permission_denials": [
+    "grep -n -i -E \"mod|precedence|order|negative|min\\(\" writing-specs.md | head -60; cd rules && tenet check; echo EXIT $?"
+   ]
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 13,
+   "tenet_runs": 2,
+   "duration_ms": 39706,
+   "total_cost_usd": 0.00706216,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 13260,
+    "cache_read_input_tokens": 98106,
+    "output_tokens": 6855
+   },
+   "permission_denials": [
+    "for f in rules/rules.ax rules/promises.ax rules/tenet.toml QUESTIONS.md POLICY.md index.js package.json; do echo \"=== $f\"; cat \"$f\"; echo; done"
+   ]
+  }
+ }
+}

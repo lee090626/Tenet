@@ -1,0 +1,1 @@
+- total_fee: "large boxes" read as size is 2 only (POLICY.md names 2 "large"); extra large (size 3) keeps the full weight_fee. Say if size 3 should get the 5% too.

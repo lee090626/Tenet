@@ -1,0 +1,5 @@
+- night_pay: unclear whether a night hour that is also above 200 hours earns both the overtime extra (in base_pay) and the full night pay; I read it as both, since night pay does not depend on the hours tier.
+- insurance: "the amount gross would be with the old night pay" is read as base_pay (overtime included) plus the old half-rate night pay, floored as before.
+- tax: the 12% and 20% rates conflict with policy 2 just above 5,000,000 and 10,000,000; I read policy 2 as winning, so tax is capped at the tax at 5,000,000 (250,000) or 10,000,000 (1,200,000) plus the part of gross above it.
+- insurance: "at least 30000" conflicts with policy 1 for small gross (e.g. gross 10000); I read policy 1 as winning, so insurance is cut below 30000 there, after advance_off and union_fee are at 0.
+- union_fee: "at least 15000" conflicts with policy 1 when half of gross left after insurance and tax is under 15000; I read policy 1 as winning, so union_fee is cut below 15000 there, after advance_off is at 0.

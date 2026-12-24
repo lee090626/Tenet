@@ -1,0 +1,1 @@
+- refund: "paid left" read as paid minus refunded (the new total); the order closes when that is under 1000, and `paid` stays at the price while closed (policy 2)

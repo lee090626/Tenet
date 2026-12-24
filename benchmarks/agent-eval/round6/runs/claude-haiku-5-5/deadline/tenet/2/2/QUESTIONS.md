@@ -1,0 +1,3 @@
+- late_fee: "from the 11th day on" is read as the 11th day counted from `due` (days 1 to 10 are the first 10 started days after `due`, including the grace-period days), so days 1 to 10 add 1% each and day 11 onward adds 2% each.
+- coupon_price: "A coupon that expires during these hours still works until they end" is read as: an expiry inside the weekend opening moves to Saturday 01:59:59 (coupon_end), and the 15% rate applies whenever `now` is inside the opening, so the extended time also gets 15%.
+- coupon_price: 15% of 1000000 is 150000, which breaks policy 3; read as policy 3 giving way, so the discount is capped at 100000 (`price - 100000` is the lowest coupon price).

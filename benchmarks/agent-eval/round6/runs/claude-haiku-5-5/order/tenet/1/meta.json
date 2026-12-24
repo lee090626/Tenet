@@ -1,0 +1,63 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "order",
+ "arm": "tenet",
+ "time": 1,
+ "started": "2026-12-24T16:36:18.961Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 4,
+   "duration_ms": 45601,
+   "total_cost_usd": 0.012505510000000001,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 35281,
+    "cache_read_input_tokens": 167121,
+    "output_tokens": 7553
+   },
+   "permission_denials": [
+    "cd /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/order-tenet-1/rules && which tenet; tenet check 2>&1 | tail -40; cd .. && ls -la; grep -n -i -A12 \"record\\|type \" quick-guide.md writing-specs.md | head -120"
+   ]
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 4,
+   "duration_ms": 65221,
+   "total_cost_usd": 0.012285490000000001,
+   "usage": {
+    "input_tokens": 20,
+    "cache_creation_input_tokens": 21949,
+    "cache_read_input_tokens": 184019,
+    "output_tokens": 12107
+   },
+   "permission_denials": [
+    "cd /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/order-tenet-1/rules && which tenet && tenet check; echo \"exit $?\""
+   ]
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 26,
+   "tenet_runs": 11,
+   "duration_ms": 114205,
+   "total_cost_usd": 0.022578370000000004,
+   "usage": {
+    "input_tokens": 46,
+    "cache_creation_input_tokens": 36857,
+    "cache_read_input_tokens": 653737,
+    "output_tokens": 17330
+   },
+   "permission_denials": [
+    "which tenet; cat quick-guide.md | head -5; grep -n -i -A12 \"promise\\|several files\\|from \" writing-specs.md | head -150; cd rules && tenet check; echo EXIT $?"
+   ]
+  }
+ }
+}

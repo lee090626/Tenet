@@ -1,0 +1,1 @@
+- total_fee: "large boxes" is read as size 2 only (the "large" label); size 3 (extra large) gets no discount.

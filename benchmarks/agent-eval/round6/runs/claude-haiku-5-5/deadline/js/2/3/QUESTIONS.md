@@ -1,0 +1,3 @@
+- coupon_price: the 15% rate is taken from the clock reading of the call itself (one reading, per policy 2), not from the coupon's expiry time.
+- coupon_price: "until they end" is read as the last second of the opening, Saturday 01:59:59 UTC inclusive, so a coupon expiring inside the opening works through that second.
+- coupon_price: 15% of price can exceed 100000 off, which breaks policy 3; the discount is capped at 100000 so the coupon_price gives way.

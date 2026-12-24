@@ -1,0 +1,2 @@
+- total_fee: "large boxes" is read as size 2 only (the "large" label); size 3 (extra large) gets no discount.
+- total_fee: "always charged in full" is read as the island fee never being reduced by the 20000 cap; the cap takes only from the other fees (island + rest, rest capped at 20000 - island).

@@ -1,0 +1,61 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "payroll",
+ "arm": "tenet",
+ "time": 2,
+ "started": "2026-12-24T16:51:37.245Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 4,
+   "duration_ms": 57826,
+   "total_cost_usd": 0.009709800000000001,
+   "usage": {
+    "input_tokens": 18,
+    "cache_creation_input_tokens": 15377,
+    "cache_read_input_tokens": 141410,
+    "output_tokens": 10437
+   },
+   "permission_denials": [
+    "cd /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/payroll-tenet-2/rules && tenet check; echo \"exit=$?\""
+   ]
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 10,
+   "tenet_runs": 3,
+   "duration_ms": 224042,
+   "total_cost_usd": 0.030796849999999997,
+   "usage": {
+    "input_tokens": 20,
+    "cache_creation_input_tokens": 47920,
+    "cache_read_input_tokens": 347685,
+    "output_tokens": 35468
+   },
+   "permission_denials": []
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 3,
+   "duration_ms": 201329,
+   "total_cost_usd": 0.00731961,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 14538,
+    "cache_read_input_tokens": 118741,
+    "output_tokens": 6446
+   },
+   "permission_denials": []
+  }
+ },
+ "failure": "약속 누락",
+ "why": "요청 2에서 insurance, union_fee, employer_cost에 advance 입력을 더해 원래 입력으로 부르면 모두 던짐. 약속 셋은 그대로 증명됨. 더한 입력에 0을 넣으면 모두 맞음"
+}

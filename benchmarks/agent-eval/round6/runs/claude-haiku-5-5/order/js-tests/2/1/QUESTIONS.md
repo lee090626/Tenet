@@ -1,0 +1,1 @@
+- refund: amount may be at least 1, but policy 5 requires a total refund of 0 or at least 100, so a first partial refund under 100 throws (policy wins); amount above the unrefunded part of paid also throws (policy 1, nothing gives way)

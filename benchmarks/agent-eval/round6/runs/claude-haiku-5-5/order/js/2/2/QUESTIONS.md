@@ -1,0 +1,2 @@
+- refund: amount may be 1 or more, but policy 5 requires the refunded total to be 0 or at least 100; I throw when the new total is under 100, so the first refund must be at least 100
+- cancel: from shipped or delivered, the give-back is paid - refunded - 3000; when that is between 1 and 99 the new total would break policy 5 and nothing names what gives way, so I throw

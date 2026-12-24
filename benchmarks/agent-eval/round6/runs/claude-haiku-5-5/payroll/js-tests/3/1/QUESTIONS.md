@@ -1,0 +1,2 @@
+- night_pay: unclear whether a night hour that is also above 200 hours earns both the overtime extra (in base_pay) and the full night pay; I read it as both, since night pay does not depend on the hours tier.
+- insurance: "the amount gross would be with the old night pay" is read as base_pay (overtime included) plus the old half-rate night pay, floored as before.
