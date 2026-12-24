@@ -64,6 +64,10 @@ Coming from JS or Python, write these instead:
 - `up(a / b)` divides and rounds up (`up(7 / 2)` is 4, `up(6 / 2)` is 3). For
   steps of 100, write `up(price / 100) * 100`. It works in rules without
   `can be negative` or decimals.
+- `round` and `up` take exactly one division. `up(total / months / 100)` is
+  refused, as the first division would round down: write
+  `up(total / (months * 100))`. A sum needs brackets, as in
+  `up((a + b) / c)`, or goes outside, as in `up(a / b) + c`.
 - `=` is never a comparison. It names a value in a rule (`left = total - used`) or sets values on pages. Write `x is 0` to compare.
 - A named value is used by its name in later lines:
 
@@ -435,7 +439,9 @@ More types:
   2147483647 in `can be negative` rules): add `need name <= limit` lines for
   their inputs. The error names the inputs that have no limit. A limit also
   carries through `need` lines that compare inputs: `need used <= days` and
-  `need days <= 31` keep `used` at 31 or below.
+  `need days <= 31` keep `used` at 31 or below. The answer of another rule is
+  taken to reach as far as its own calculation could; a `promise answer <= limit`
+  line in that rule narrows it.
 - `/` must not divide by 0: add `need divisor >= 1`, unless the divisor is a
   number like `100`.
 - `-` must not go below 0. Tenet proves this for every allowed input,
@@ -463,7 +469,7 @@ it proves anything:
   (a plain English letter is one byte; most Korean letters are three). A name used twice is written out twice, so lines like
   `b = a + a`, `c = b + b` double at each line; so does `round` or `min`
   inside another.
-- A rule that uses other rules may be at most 20000 parts and 200 levels deep
+- A rule that uses other rules may be at most 200000 parts and 200 levels deep
   once the rules it uses are written out in its place.
 - At most 64 rules may form a chain where each uses the next.
 - A record may hold at most 256 numbers once the records inside it are
@@ -599,8 +605,12 @@ state: {"item":2,"price":42}
 ## When it fails
 
 Every mistake found is listed, each with its line. Fix them all before the next
-run. In a file with types, lists or `repeat`, mistakes in how a line is written
-come one at a time.
+run. A rule that uses a wrong rule or type is not checked until that one is
+right, so its own mistakes may show only then.
+
+`tenet check rules.ax` checks one file with the files its `from` lines name. A
+file of a project with several rules is checked with the whole project, and its
+promises.
 
 | Message | What to do |
 | --- | --- |

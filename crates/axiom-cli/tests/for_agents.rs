@@ -118,3 +118,33 @@ fn the_generated_code_is_the_written_answer() {
     assert!(code.contains("8") && !code.contains("<< 3"), "{code}");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// `tenet check FILE` for a file that is more than one rule that stands alone.
+#[test]
+fn check_takes_a_file_with_several_rules() {
+    let rules = "half(price)\n  else -> price / 2\n\nquarter(price)\n  else -> half(price) / 2\n  example quarter(8) is 2\n";
+    let dir = temp_project("check-file", &[("rules.ax", rules)]);
+    let (ok, out) = axiom(&dir, &["check", "rules.ax"]);
+    assert!(ok && out.contains("contracts: 2"), "{out}");
+    // Every mistake shows, and none is in the way of another.
+    let wrong = "type Tier = basic | gold\n\nrate(tier: Tier)\n  tier is basic => 0\n  else -> 5\n\nhalf(price)\n  return price / 2\n\ntwice(x)\n  else -> x * 2\n";
+    std::fs::write(dir.join("rules.ax"), wrong).unwrap();
+    let (ok, out) = axiom(&dir, &["check", "rules.ax"]);
+    assert!(!ok);
+    for part in ["line 4:", "line 8:", "twice: `*` may go outside"] {
+        assert!(out.contains(part), "{part} in {out}");
+    }
+    // In a project, its promises count too.
+    std::fs::write(dir.join("rules.ax"), rules).unwrap();
+    std::fs::write(dir.join("tenet.toml"), CONFIG).unwrap();
+    let promise = "from rules: half\n\npromise less(a)\n  half(a) < a\n";
+    std::fs::write(dir.join("promises.ax"), promise).unwrap();
+    for file in ["rules.ax", "promises.ax"] {
+        let (ok, out) = axiom(&dir, &["check", file]);
+        assert!(
+            !ok && out.contains("promise less is broken"),
+            "{file}: {out}"
+        );
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -410,9 +410,35 @@ fn unread_files(project: &Project, given: Option<&Path>) -> Result<(), String> {
 pub fn check(config_path: &Path, promises: Option<&Path>) -> Result<(), String> {
     let project = axiom_project::load(config_path)?;
     unread_files(&project, promises)?;
-    let compiled = compile_contracts(&project)?;
-    crate::promises::check(&project, promises)?;
     println!("project: {}", config_path.display());
+    check_loaded(&project, promises)
+}
+
+/// `tenet check FILE` for a file that is more than one rule. A file of a
+/// project is checked with the project, so its promises are too.
+pub fn check_file(path: &Path) -> Result<(), String> {
+    let source = fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let path = fs::canonicalize(path).map_err(|error| error.to_string())?;
+    let config = axiom_project::find_config(&path);
+    if axiom_parser::has_promises(&source) {
+        let config = config?;
+        let own = config.with_file_name(axiom_project::PROMISES);
+        let usual = fs::canonicalize(own).is_ok_and(|own| own == path);
+        return check(&config, (!usual).then_some(&*path));
+    }
+    if let Ok(config) = config
+        && axiom_project::load(&config).is_ok_and(|project| project.files.contains(&path))
+    {
+        return check(&config, None);
+    }
+    println!("file: {}", path.display());
+    check_loaded(&axiom_project::load_file(&path)?, None)
+}
+
+fn check_loaded(project: &Project, promises: Option<&Path>) -> Result<(), String> {
+    let compiled = compile_contracts(project)?;
+    crate::promises::check(project, promises)?;
     println!("target: {}", project.config.target);
     println!("files: {}", project.files.len());
     println!("contracts: {}", compiled.len());
