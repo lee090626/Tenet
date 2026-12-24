@@ -1,3 +1,0 @@
-- insurance: "the old night pay" is read as the previous formula, floor(night * wage / 2), so insurance = floor(gross_at_old_night_pay * 9 / 100) and does not follow the new night pay.
-- tax: the 12% rate above 5,000,000 would break policy 2 just above 5,000,000 (about 12% of gross exceeds 250,000 plus the excess), so tax is capped at 250,000 plus the part of gross above 5,000,000 there, and the 12% rate only applies where it is lower.
-- advance_off: at 12% tax, insurance + tax + 30% advance could exceed half of gross (policy 1), so advance_off is further capped at half of gross minus insurance and tax; this is the only change to advance_off.

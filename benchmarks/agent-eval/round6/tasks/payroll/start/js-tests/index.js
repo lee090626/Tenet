@@ -33,6 +33,10 @@ export function insurance(hours, night, wage) {
   return Math.floor((gross(hours, night, wage) * 9) / 100);
 }
 
+export function union_fee(hours, night, wage) {
+  return Math.floor(gross(hours, night, wage) / 100);
+}
+
 /** Nothing up to 2,000,000; above it 5% of everything. */
 export function tax(hours, night, wage) {
   const pay = gross(hours, night, wage);
@@ -47,7 +51,7 @@ export function advance_off(hours, night, wage, advance) {
 }
 
 export function deductions(hours, night, wage, advance) {
-  return insurance(hours, night, wage) + tax(hours, night, wage) + advance_off(hours, night, wage, advance);
+  return insurance(hours, night, wage) + union_fee(hours, night, wage) + tax(hours, night, wage) + advance_off(hours, night, wage, advance);
 }
 
 export function net_pay(hours, night, wage, advance) {

@@ -1,3 +1,0 @@
-- tax: "above 5000000" read as strictly greater, so at exactly 5000000 the 5% rate still applies (tax 250000).
-- tax: policy 2 gives way: above 5000000 the 12% tax is capped at 250000 plus the part of gross above 5000000, so 12% only applies from about 5397727 up; between those it is the cap.
-- advance_off: policy 1 gives way: insurance (9%) plus tax (12%) plus advance_off (30%) can pass half of gross, so advance_off is also capped at half of gross minus insurance and tax (new rule deduction_room).

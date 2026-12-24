@@ -1,1 +1,0 @@
-- refund: a delivered order whose refunded already equals paid is not closed by the request's rule; it is accepted as input and refund throws, since no amount of at least 1 remains to give back.

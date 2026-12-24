@@ -1,1 +1,0 @@
-- refund: the request gives no upper limit for `amount`; I took policy 1 to mean an amount above `paid - refunded` throws (nothing names a way to give way), and capped `amount` at 10000000 like the other amounts.

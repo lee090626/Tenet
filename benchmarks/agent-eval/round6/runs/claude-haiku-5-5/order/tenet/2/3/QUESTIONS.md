@@ -1,2 +1,0 @@
-- exchange: a shipped order must have refunded 0 (policy 3), and no policy says what gives way, so exchange throws when refunded is above 0 instead of sending the refund back to shipped; I read "with the same amounts" as keeping the refund only if it is 0.
-- exchange: promises.ax has no exchange_1 to exchange_3 and must not be edited, so the three policies for exchange were proven from a scratch file, rules/scratch-exchange-promises.ax, which must be deleted before `tenet build` runs.

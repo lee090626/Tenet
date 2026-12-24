@@ -1,2 +1,0 @@
-- refund: a delivered order that comes in with refunded already equal to paid is not covered; I chose to throw (no amount of at least 1 fits the remaining balance of 0) rather than close it.
-- exchange: the request says "with the same amounts", but a shipped order with refunded above 0 breaks policy 3 and policy 3 names nothing that gives way; I chose to throw when refunded is not 0 rather than drop the refund.

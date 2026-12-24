@@ -1,1 +1,0 @@
-- late_fee: days are counted from `due`, so one second after the grace period (3 days + 1 s) the fee is already 4%, jumping from 0; kept as the request says, since it asks for days counted from `due`, not from the end of the grace period.

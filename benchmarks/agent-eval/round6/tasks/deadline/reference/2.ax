@@ -5,9 +5,9 @@ coupon_price(price, expires, now)
   need price <= 1000000
   need expires <= 4000000000
   need now <= 4000000000
-  second = now mod 86400
+  week = now mod 604800
+  week >= 165600 and week < 180000 and expires + (week - 165600) >= now -> price - min(price * 15 / 100, 100000)
   now > expires -> price
-  second >= 61200 and second < 68400 -> price - price * 15 / 100
   else -> price - price * 10 / 100
 
 # 1% for each day after `due`, a started day counting as a whole one.
@@ -15,9 +15,9 @@ late_fee(amount, due, now)
   need amount <= 1000000
   need due <= 4000000000
   need now <= 4000000000
-  now <= due -> 0
-  now - due <= 259200 -> 0
-  now - due >= 1728000 -> amount / 5
+  now <= due + 259200 -> 0
+  now - due > 864000 and now - due <= 1728000 -> min(amount * (up((now - due) / 86400) * 2 - 10) / 100, amount / 5)
+  now - due > 1728000 -> amount / 5
   else -> min(amount * up((now - due) / 86400) / 100, amount / 5)
   promise answer <= amount
 

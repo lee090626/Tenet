@@ -1,1 +1,0 @@
-- refund: the request does not say what happens when refunded + amount would be more than paid; I chose to throw, since policy 1 (refunded never more than paid) forbids it and no policy names anything that gives way.

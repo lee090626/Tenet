@@ -1,1 +1,0 @@
-- total_due: the result can exceed the 0 to 1000000 amount range (up to 1200000, since late_fee is at most amount / 5); I read that range as applying to inputs only, so total_due still returns the sum without throwing.

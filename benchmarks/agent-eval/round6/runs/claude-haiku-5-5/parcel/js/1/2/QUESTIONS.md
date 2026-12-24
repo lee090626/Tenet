@@ -1,1 +1,0 @@
-- island_fee: "always charged in full" is read as the island fee being 6000 whenever island is 1, and not reduced by the 20000 cap on total_fee; the cap stays on the total, which already includes the full island fee, so the cap is applied to the total as before.

@@ -1,1 +1,0 @@
-- total_fee: "large boxes" read as size 2 only (large), not size 3 (extra large)

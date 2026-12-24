@@ -80,6 +80,8 @@ function agent(text, work, log) {
   return new Promise((resolve) => {
     const args = [
       "-p", text, "--model", opt.model, "--safe-mode", "--strict-mcp-config",
+      // --safe-mode keeps the output style of the person who runs this; the agents must not get it.
+      "--settings", '{"outputStyle":"default"}',
       "--tools", "Bash,Read,Edit,Write",
       "--allowedTools", "Bash(node *)", "Bash(tenet *)", "Read", "Edit", "Write",
       "--permission-mode", "acceptEdits", "--no-session-persistence",

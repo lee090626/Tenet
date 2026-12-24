@@ -1,1 +1,0 @@
-- total_fee: the island fee is always charged in full, but with island 1 and maximum weight, km and size the parts add to 23500, so policy 1 (cap of 20000, gives way: total_fee) lowers the total. I kept the cap in total_fee, since the policy wins over the request.

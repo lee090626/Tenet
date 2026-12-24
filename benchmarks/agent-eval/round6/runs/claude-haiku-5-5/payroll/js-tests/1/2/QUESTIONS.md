@@ -1,2 +1,0 @@
-- tax: the 12% rate above 5000000 would break policy 2, so tax is capped at tax(5000000) + (gross - 5000000) above that amount (tax gives way).
-- advance_off: insurance + the 12% tax can push deductions over half of gross with a large advance, so advance_off is reduced to floor(gross / 2) - insurance - tax (advance_off gives way, policy 1).

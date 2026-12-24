@@ -1,2 +1,0 @@
-- total_fee: "large boxes" read as size 2 only (large), not size 3 (extra large)
-- total_fee: "island is always charged in full" conflicts with policy 1 (total_fee capped at 20000, total_fee gives way); I kept the cap on total_fee, so the island fee is fully in the sum but the final total can be lower than the full sum when it exceeds 20000

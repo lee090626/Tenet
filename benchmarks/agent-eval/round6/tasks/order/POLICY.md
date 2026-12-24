@@ -15,3 +15,4 @@ An action throws for a stage it does not work in, and for an order that already 
 | 2 | In stage created, `paid` is 0. In settled, shipped and delivered, `paid` is `price`. In closed, `paid` is 0 or `price` |
 | 3 | `refunded` is above 0 only in stages delivered and closed |
 | 4 | No action works on a closed order |
+| 5 | `refunded` is 0 or at least 100 |

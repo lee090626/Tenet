@@ -1,1 +1,0 @@
-- refund: a delivered order that comes in with refunded already equal to paid is not covered; I chose to throw (no amount of at least 1 fits the remaining balance of 0) rather than close it.

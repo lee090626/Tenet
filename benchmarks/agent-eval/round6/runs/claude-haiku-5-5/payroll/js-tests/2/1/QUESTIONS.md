@@ -1,2 +1,0 @@
-- night_pay: "earn the full hourly wage on top" read as an extra of exactly night * wage (base pay unchanged, no halving or rounding), so each night hour pays its base wage plus one more full wage.
-- employer_cost: "everything not mentioned keeps answering exactly as before" read as keeping its formula (gross + insurance) unchanged; its value still rises for inputs with night hours because gross now includes the larger night pay.

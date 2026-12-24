@@ -1,5 +1,0 @@
-# The policy in POLICY.md, proven for every input the rules accept.
-from rules: total_fee
-
-promise policy_1(weight, km, size, island)
-  total_fee(weight, km, size, island) <= 20000

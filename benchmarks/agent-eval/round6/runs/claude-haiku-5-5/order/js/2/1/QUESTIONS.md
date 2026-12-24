@@ -1,1 +1,0 @@
-- refund: a delivered order already fully refunded (refunded equals paid) is not closed by the input, and any further refund throws because nothing is left to refund; chose to throw rather than close it.

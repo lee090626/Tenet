@@ -1,1 +1,0 @@
-- total_fee: "large boxes" read as size 2 only (named "large" in POLICY.md); extra large (size 3) keeps the full weight fee. If it should include size 3, change the condition to `size >= 2`.

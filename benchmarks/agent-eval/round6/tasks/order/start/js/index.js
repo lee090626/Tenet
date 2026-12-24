@@ -19,6 +19,7 @@ function checkOrder(stage, price, paid, refunded) {
   check(refunded, 0, paid);
   if (stage === CREATED && paid !== 0) throw new RangeError("a created order is not paid");
   if (stage !== CREATED && stage !== CLOSED && paid !== price) throw new RangeError("not paid in full");
+  if (refunded > 0 && refunded < 100) throw new RangeError("too small a refund");
   if (stage < DELIVERED && refunded !== 0) throw new RangeError("refunded too early");
 }
 
@@ -49,12 +50,13 @@ export function deliver(stage, price, paid, refunded) {
 export function cancel(stage, price, paid, refunded) {
   checkOrder(stage, price, paid, refunded);
   only(stage, CREATED, SETTLED);
+  if (paid > 0 && paid < 100) throw new RangeError("too small a refund");
   return { stage: CLOSED, price, paid, refunded: paid };
 }
 
 export function refund(stage, price, paid, refunded, amount) {
   checkOrder(stage, price, paid, refunded);
   only(stage, DELIVERED);
-  check(amount, 1, paid);
+  check(amount, 100, paid);
   return { stage: CLOSED, price, paid, refunded: amount };
 }

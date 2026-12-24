@@ -1,2 +1,0 @@
-- refund: the request does not say what happens when refunded + amount would be more than paid; I chose to throw, since policy 1 (refunded never more than paid) forbids it and no policy names anything that gives way.
-- exchange: promises.ax lists only the existing actions and may not be edited for a new one, so tenet check does not prove policies 1-3 for exchange; I checked them by reading: it sets stage 2 and keeps price and paid, and it throws when refunded is above 0, since policy 3 forbids a refund on a shipped order and no policy names anything that gives way.

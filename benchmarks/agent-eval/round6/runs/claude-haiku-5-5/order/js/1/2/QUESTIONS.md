@@ -1,1 +1,0 @@
-- refund: the request gives no upper bound for `amount`; chose `paid - refunded` (the unrefunded part), so a larger amount throws, since policy 1 names nothing that gives way

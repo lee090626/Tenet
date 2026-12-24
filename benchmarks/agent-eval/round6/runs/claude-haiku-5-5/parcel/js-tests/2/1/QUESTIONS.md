@@ -1,2 +1,0 @@
-- total_fee: "large boxes" read as size 2 only (the "large" entry in the size list), not size 3 (extra large) too.
-- total_fee: the 5% discount is taken as `weight_fee - floor(weight_fee * 5 / 100)`, rounding the discount down per the policy on division.

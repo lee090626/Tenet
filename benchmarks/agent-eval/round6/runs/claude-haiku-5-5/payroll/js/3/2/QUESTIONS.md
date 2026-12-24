@@ -1,1 +1,0 @@
-- tax: the 12% rate above 5000000 would break policy 2 just above that amount (gross 5000001 would owe 600000 against a cap of 250001), so I took policy 2 as the limit: tax = min(12% of gross, tax at exactly 5000000 (250000) + gross above 5000000); tax gives way.

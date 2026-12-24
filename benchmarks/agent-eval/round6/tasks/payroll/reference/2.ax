@@ -3,6 +3,7 @@
 base_pay(hours, wage)
   need hours <= 300
   need wage >= 10000 and wage <= 100000
+  hours > 200 -> hours * wage + (hours - 200) * wage / 2
   else -> hours * wage
 
 # Extra pay for night hours.
@@ -17,14 +18,35 @@ gross(hours, night, wage)
   need night <= hours
   need wage >= 10000 and wage <= 100000
   else -> base_pay(hours, wage) + night_pay(night, wage)
-  promise answer <= 60000000
+  promise answer <= 100000000
+
+# What insurance and the union fee count: gross with night hours at half the wage.
+counted(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> base_pay(hours, wage) + night * wage / 2
+  promise answer <= gross(hours, night, wage)
 
 insurance(hours, night, wage)
   need hours <= 300
   need night <= hours
   need wage >= 10000 and wage <= 100000
-  else -> (hours * wage + night * wage / 2) * 9 / 100
-  promise answer <= 5400000
+  half = gross(hours, night, wage) / 2
+  taken = tax(hours, night, wage)
+  taken >= half -> 0
+  else -> min(max(counted(hours, night, wage) * 9 / 100, 30000), half - taken)
+  promise answer <= 10000000
+
+union_fee(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  half = gross(hours, night, wage) / 2
+  taken = tax(hours, night, wage) + insurance(hours, night, wage)
+  taken >= half -> 0
+  else -> min(counted(hours, night, wage) / 100, half - taken)
+  promise answer <= 1000000
 
 # Nothing up to 2,000,000; above it 5% of everything.
 tax(hours, night, wage)
@@ -33,9 +55,11 @@ tax(hours, night, wage)
   need wage >= 10000 and wage <= 100000
   pay = gross(hours, night, wage)
   pay <= 2000000 -> 0
-  pay > 5000000 -> min(pay * 12 / 100, 250000 + (pay - 5000000))
-  else -> min(pay * 5 / 100, pay - 2000000)
-  promise answer <= 7200000
+  pay <= 5000000 -> min(pay * 5 / 100, pay - 2000000)
+  pay <= 10000000 -> min(pay * 12 / 100, pay - 4750000)
+  else -> min(pay / 5, pay - 8800000)
+  promise answer <= 20000000
+  promise answer <= gross(hours, night, wage) / 4
 
 # What is taken back of money paid in advance.
 advance_off(hours, night, wage, advance)
@@ -43,10 +67,10 @@ advance_off(hours, night, wage, advance)
   need night <= hours
   need wage >= 10000 and wage <= 100000
   need advance <= 3000000
-  pay = gross(hours, night, wage)
-  taken = insurance(hours, night, wage) + tax(hours, night, wage)
-  taken >= pay / 2 -> 0
-  else -> min(min(advance, pay * 30 / 100), pay / 2 - taken)
+  half = gross(hours, night, wage) / 2
+  taken = tax(hours, night, wage) + insurance(hours, night, wage) + union_fee(hours, night, wage)
+  taken >= half -> 0
+  else -> min(min(advance, gross(hours, night, wage) * 30 / 100), half - taken)
   promise answer <= 3000000
 
 deductions(hours, night, wage, advance)
@@ -54,7 +78,7 @@ deductions(hours, night, wage, advance)
   need night <= hours
   need wage >= 10000 and wage <= 100000
   need advance <= 3000000
-  else -> insurance(hours, night, wage) + tax(hours, night, wage) + advance_off(hours, night, wage, advance)
+  else -> insurance(hours, night, wage) + union_fee(hours, night, wage) + tax(hours, night, wage) + advance_off(hours, night, wage, advance)
 
 net_pay(hours, night, wage, advance)
   need hours <= 300

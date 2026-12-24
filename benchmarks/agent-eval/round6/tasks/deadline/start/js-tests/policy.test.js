@@ -20,6 +20,28 @@ test("policy 1: the late fee is at most a fifth, on 100,000 random inputs", () =
   }
 });
 
+test("policy 3: a coupon takes at most 100000 off, at 10,000 random times", () => {
+  const RealDate = globalThis.Date;
+  let time = 0;
+  globalThis.Date = class extends RealDate {
+    constructor(...args) {
+      if (args.length) super(...args);
+      else super(time);
+    }
+    static now() { return time; }
+  };
+  try {
+    for (let i = 0; i < 10000; i++) {
+      const second = pick(0, 4000000000);
+      time = second * 1000;
+      const [price, expires] = [pick(0, 1000000), Math.min(second + pick(0, 100000), 4000000000)];
+      assert(price - deadlines.coupon_price(price, expires) <= 100000, `policy 3: ${price}, ${expires} at ${second}`);
+    }
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});
+
 test("policy 2: one call reads the clock once", () => {
   const RealDate = globalThis.Date;
   let reads = 0;

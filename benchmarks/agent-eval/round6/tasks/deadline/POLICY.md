@@ -10,5 +10,6 @@
 |---|---|---|
 | 1 | `late_fee` is never more than `amount / 5` | `late_fee` |
 | 2 | One call works from one moment: it never mixes two readings of the clock | |
+| 3 | `coupon_price` is never more than 100000 below `price` | `coupon_price` |
 
 Times are Unix times in whole seconds, 0 to 4000000000. Amounts and prices are 0 to 1000000. Every function reads the current time itself.

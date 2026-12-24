@@ -7,22 +7,35 @@ LIMITS = {"hours": (0, 300), "night": (0, 300), "wage": (10000, 100000), "advanc
 
 def money(h, n, w, adv=0):
     base, half = h * w, n * w // 2
+    if V >= 1 and h > 200:
+        base += (h - 200) * w // 2
     night = n * w if V >= 1 else half
     g = base + night
-    ins = (base + half) * 9 // 100
-    first = 0 if g <= 2000000 else min(g * 5 // 100, g - 2000000)
-    tax = first
+    tax = 0 if g <= 2000000 else min(g * 5 // 100, g - 2000000)
     if V >= 2 and g > 5000000:
-        tax = min(g * 12 // 100, 5000000 * 5 // 100 + g - 5000000)
-    share = 50 if V >= 3 else 30
-    off = min(adv, g * share // 100, g // 2 - ins - tax)
-    ded = ins + tax + off
-    return {"base_pay": base, "night_pay": night, "gross": g, "insurance": ins, "tax": tax,
+        tax = min(g * 12 // 100, 250000 + g - 5000000)
+    if V >= 2 and g > 10000000:
+        tax = min(g * 20 // 100, 1200000 + g - 10000000)
+    ins, union = (base + half) * 9 // 100, (base + half) // 100
+    if V >= 2 and g:
+        ins = max(ins, 30000)
+    if V >= 3 and g:
+        union = max(union, 15000)
+    off = min(adv, g * (50 if V >= 3 else 30) // 100)
+    # Policy 1: what is over the half comes off the advance, then the union fee, then the insurance.
+    over = max(ins + union + tax + off - g // 2, 0)
+    cut = min(over, off)
+    off, over = off - cut, over - cut
+    cut = min(over, union)
+    union, over = union - cut, over - cut
+    ins -= over
+    ded = ins + union + tax + off
+    return {"base_pay": base, "night_pay": night, "gross": g, "insurance": ins, "union_fee": union, "tax": tax,
             "advance_off": off, "deductions": ded, "net_pay": g - ded, "employer_cost": g + ins}
 
 
 SHAPES = {"base_pay": "hours wage", "night_pay": "night wage", "gross": "hours night wage",
-          "insurance": "hours night wage", "tax": "hours night wage",
+          "insurance": "hours night wage", "tax": "hours night wage", "union_fee": "hours night wage",
           "advance_off": "hours night wage advance", "deductions": "hours night wage advance",
           "net_pay": "hours night wage advance", "employer_cost": "hours night wage"}
 
@@ -44,7 +57,7 @@ def answer(f, names, row):
 def near(rand, limit):
     """Hours, night and wage whose gross is just around `limit`."""
     while True:
-        h = rand.randint(40, 300)
+        h = rand.randint(60, 300)
         n = rand.randint(0, h)
         units = h + (n if V >= 1 else n / 2)
         w = int(limit / units) + rand.randint(-3, 60)
@@ -60,9 +73,12 @@ def main():
     for _ in range(1500):
         h = rand.randint(0, 300)
         pool.append((h, rand.randint(0, h), rand.randint(10000, 100000)))
-    for limit in (2000000, 5000000):
-        pool += [near(rand, limit) for _ in range(900)]
-    for h in (0, 1, 2, 40, 100, 200, 299, 300):
+    for limit in (2000000, 5000000, 10000000):
+        pool += [near(rand, limit) for _ in range(700)]
+    for _ in range(900):
+        h = rand.randint(1, 12)
+        pool.append((h, rand.randint(0, h), rand.randint(10000, 100000)))
+    for h in (0, 1, 2, 40, 100, 199, 200, 201, 299, 300):
         for n in {0, 1, h // 2, h}:
             for w in (10000, 10001, 20000, 25000, 50000, 99999, 100000):
                 if n <= h:

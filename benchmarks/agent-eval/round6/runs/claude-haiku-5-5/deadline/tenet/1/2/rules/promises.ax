@@ -1,6 +1,0 @@
-# The first policy in POLICY.md, proven for every input the rules accept.
-# The second is about index.js: it reads the clock once and passes it on.
-from rules: late_fee
-
-promise policy_1(amount, due, now)
-  late_fee(amount, due, now) <= amount / 5

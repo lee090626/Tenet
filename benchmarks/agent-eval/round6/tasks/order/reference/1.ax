@@ -53,6 +53,7 @@ cancel(stage, price, paid, refunded) -> Order
   need stage <= 1
   need refunded is 0
   need (stage is 0 and paid is 0) or (stage >= 1 and paid is price)
+  need paid is 0 or paid >= 100
   need paid <= 10000000
   stage:
     else -> 4
@@ -69,10 +70,11 @@ refund(stage, price, paid, refunded, amount) -> Order
   need paid is price
   need paid <= 10000000
   need refunded <= paid
+  need refunded is 0 or refunded >= 100
   need amount >= 1 and amount <= paid
-  need refunded + amount <= paid
+  need refunded + amount >= 100 and refunded + amount <= paid
   stage:
-    refunded + amount is paid -> 4
+    paid - (refunded + amount) < 1000 -> 4
     else -> 3
   price:
     else -> price

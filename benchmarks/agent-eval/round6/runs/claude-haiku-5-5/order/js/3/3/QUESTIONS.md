@@ -1,2 +1,0 @@
-- refund: a delivered order whose `refunded` already equals `paid` passes checkOrder, but no amount fits, so refund throws and the order is not closed; the request does not say how such an order should be handled.
-- exchange: the request says "with the same amounts", but a delivered order with `refunded` above 0 would become shipped with refunds, which policy 3 forbids and names nothing that gives way; I chose to throw rather than reset `refunded` to 0.

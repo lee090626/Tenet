@@ -1,2 +1,0 @@
-- refund: the request gives no upper limit for `amount`; I took policy 1 to mean an amount above `paid - refunded` throws (nothing names a way to give way), and capped `amount` at 10000000 like the other amounts.
-- exchange: a delivered order with refunded above 0 would come back shipped with a refund, which breaks policy 3 and nothing names a way to give way, so I made it throw (`need refunded is 0`) rather than change the amounts.

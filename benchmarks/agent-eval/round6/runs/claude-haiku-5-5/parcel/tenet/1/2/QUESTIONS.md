@@ -1,2 +1,0 @@
-- total_fee: "large boxes" is read as size 2 (large) and size 3 (extra large), i.e. size >= 2; size 0 and 1 (small, medium) get no weight discount.
-- total_fee: "island fee is always charged in full" is read as the island fee staying whole under the 20000 cap, so the cap now trims only the weight, distance and size parts.

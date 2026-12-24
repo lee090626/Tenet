@@ -1,1 +1,0 @@
-- refund: a delivered order whose `refunded` already equals `paid` passes checkOrder, but no amount fits, so refund throws and the order is not closed; the request does not say how such an order should be handled.

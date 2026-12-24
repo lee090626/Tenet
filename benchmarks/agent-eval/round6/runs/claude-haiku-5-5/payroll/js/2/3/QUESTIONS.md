@@ -1,2 +1,0 @@
-- tax: "above 5000000" read as strictly greater, so gross exactly 5000000 stays at the 5% rate (tax 250000) and 12% applies from 5000001.
-- tax: policy 2 above 5000000 read as tax <= tax at 5000000 (250000 at the 5% rate) + (gross - 5000000), so tax = min(12% of gross, 250000 + gross - 5000000); the cap binds for gross from 5000001 to about 5397727.

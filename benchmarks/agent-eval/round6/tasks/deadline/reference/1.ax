@@ -13,9 +13,9 @@ late_fee(amount, due, now)
   need amount <= 1000000
   need due <= 4000000000
   need now <= 4000000000
-  now <= due -> 0
-  now - due <= 259200 -> 0
-  now - due >= 1728000 -> amount / 5
+  now <= due + 259200 -> 0
+  now - due > 864000 and now - due <= 1728000 -> min(amount * (up((now - due) / 86400) * 2 - 10) / 100, amount / 5)
+  now - due > 1728000 -> amount / 5
   else -> min(amount * up((now - due) / 86400) / 100, amount / 5)
   promise answer <= amount
 

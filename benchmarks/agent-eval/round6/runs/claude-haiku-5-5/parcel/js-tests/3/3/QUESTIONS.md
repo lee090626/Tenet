@@ -1,1 +1,0 @@
-- total_fee: "large boxes" is read as size 2 only (large), not size 3 (extra large), since the request names "large" and POLICY.md lists them as separate sizes.

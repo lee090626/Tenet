@@ -47,13 +47,16 @@ deliver(stage, price, paid, refunded) -> Order
   refunded:
     else -> 0
 
-# Before shipping: everything paid goes back.
+# Before shipping everything paid goes back; after it, the rest less a 3000 fee.
 cancel(stage, price, paid, refunded) -> Order
   need price >= 1 and price <= 10000000
-  need stage <= 2
-  need refunded is 0
-  need (stage is 0 and paid is 0) or (stage >= 1 and paid is price)
+  need stage <= 3
   need paid <= 10000000
+  need (stage is 0 and paid is 0) or (stage >= 1 and paid is price)
+  need refunded <= paid
+  need refunded is 0 or (stage is 3 and refunded >= 100)
+  need stage >= 2 or paid is 0 or paid >= 100
+  need stage <= 1 or refunded >= 100 or paid <= 3000 or paid >= 3100
   stage:
     else -> 4
   price:
@@ -61,9 +64,9 @@ cancel(stage, price, paid, refunded) -> Order
   paid:
     else -> paid
   refunded:
-    stage is 2 and paid <= 3000 -> 0
-    stage is 2 -> paid - 3000
-    else -> paid
+    stage <= 1 -> paid
+    paid - refunded <= 3000 -> refunded
+    else -> paid - 3000
 
 refund(stage, price, paid, refunded, amount) -> Order
   need price >= 1 and price <= 10000000
@@ -71,10 +74,11 @@ refund(stage, price, paid, refunded, amount) -> Order
   need paid is price
   need paid <= 10000000
   need refunded <= paid
+  need refunded is 0 or refunded >= 100
   need amount >= 1 and amount <= paid
-  need refunded + amount <= paid
+  need refunded + amount >= 100 and refunded + amount <= paid
   stage:
-    refunded + amount is paid -> 4
+    paid - (refunded + amount) < 1000 -> 4
     else -> 3
   price:
     else -> price
@@ -83,15 +87,17 @@ refund(stage, price, paid, refunded, amount) -> Order
   refunded:
     else -> refunded + amount
 
-exchange(stage, price, paid, refunded) -> Order
+# A cheaper item would leave money refunded on a shipped order, so it is refused.
+exchange(stage, price, paid, refunded, new_price) -> Order
   need price >= 1 and price <= 10000000
   need stage is 3
   need paid is price and refunded is 0
+  need new_price >= price and new_price <= 10000000
   stage:
     else -> 2
   price:
-    else -> price
+    else -> new_price
   paid:
-    else -> paid
+    else -> new_price
   refunded:
     else -> 0
