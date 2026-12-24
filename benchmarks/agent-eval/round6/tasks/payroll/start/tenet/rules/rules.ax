@@ -1,0 +1,66 @@
+# Payroll rules. All amounts are whole.
+
+base_pay(hours, wage)
+  need hours <= 300
+  need wage >= 10000 and wage <= 100000
+  else -> hours * wage
+
+# Extra pay for night hours.
+night_pay(night, wage)
+  need night <= 300
+  need wage >= 10000 and wage <= 100000
+  else -> night * wage / 2
+  example night_pay(3, 10001) is 15001
+
+gross(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> base_pay(hours, wage) + night_pay(night, wage)
+  promise answer <= 60000000
+
+insurance(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> gross(hours, night, wage) * 9 / 100
+  promise answer <= 5400000
+
+# Nothing up to 2,000,000; above it 5% of everything.
+tax(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  pay = gross(hours, night, wage)
+  pay <= 2000000 -> 0
+  else -> min(pay * 5 / 100, pay - 2000000)
+  promise answer <= 7200000
+
+# What is taken back of money paid in advance.
+advance_off(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> min(advance, gross(hours, night, wage) * 30 / 100)
+  promise answer <= 3000000
+
+deductions(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> insurance(hours, night, wage) + tax(hours, night, wage) + advance_off(hours, night, wage, advance)
+
+net_pay(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> gross(hours, night, wage) - deductions(hours, night, wage, advance)
+
+employer_cost(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> gross(hours, night, wage) + insurance(hours, night, wage)

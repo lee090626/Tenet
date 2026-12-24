@@ -1,0 +1,3 @@
+[project]
+entry = "rules.ax"
+emit = "js"
