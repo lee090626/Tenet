@@ -1,0 +1,2 @@
+- tax: the 12% rate above 5000000 would break policy 2 just above that amount (gross 5000001 would owe 600000 against a cap of 250001), so I took policy 2 as the limit: tax = min(12% of gross, tax at exactly 5000000 (250000) + gross above 5000000); tax gives way.
+- advance_off: the new 50% cap alone would let deductions (insurance + tax + advance_off) exceed half of gross, which policy 1 forbids; I took policy 1 as the limit, so advance_off is at most floor(gross/2) minus insurance and tax, and the 50% cap never binds on its own.

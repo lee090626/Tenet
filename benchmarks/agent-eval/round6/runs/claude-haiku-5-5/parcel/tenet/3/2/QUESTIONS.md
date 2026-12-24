@@ -1,0 +1,2 @@
+- total_fee: "large boxes" read as size 2 only (named "large" in POLICY.md); extra large (size 3) keeps the full weight fee. If it should include size 3, change the condition to `size >= 2`.
+- island_fee: "always charged in full" read as no discount on the island fee (it stays `island * 6000`); the 20000 cap of policy 1 still applies and reduces `total_fee` when a total would exceed it, as the policy names `total_fee` as what gives way.

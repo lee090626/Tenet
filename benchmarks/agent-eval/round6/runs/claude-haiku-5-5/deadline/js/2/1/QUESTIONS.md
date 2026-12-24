@@ -1,0 +1,1 @@
+- total_due: policy says every function reads the current time itself, but total_due has no clock read and delegates to late_fee (which reads it once); kept as is, so one call still works from one moment.

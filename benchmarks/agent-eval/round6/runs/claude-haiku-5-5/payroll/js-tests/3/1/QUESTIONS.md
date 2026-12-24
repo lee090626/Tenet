@@ -1,0 +1,1 @@
+- insurance: "the old night pay" is read as the previous formula, floor(night * wage / 2), so insurance = floor(gross_at_old_night_pay * 9 / 100) and does not follow the new night pay.

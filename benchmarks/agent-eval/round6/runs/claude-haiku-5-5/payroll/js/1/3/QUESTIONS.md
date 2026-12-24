@@ -1,0 +1,3 @@
+- insurance: "the amount gross would be with the old night pay" read as hours * wage + floor(night * wage / 2), keeping the old half-wage rounding, then 9%.
+- tax: the request says 12% of all gross above 5000000, but policy 2 caps tax at tax(5000000) + (gross - 5000000) = gross - 4750000, which binds for gross from 5000001 up to about 5397727; applied the cap there (policy wins), so tax is 12% only where that is lower.
+- advance_off: change request 3 allows up to 50% of gross, but policy 1 caps deductions (insurance + tax + advance_off) at half of gross, so advance_off gives way to the room term; applied both, policy wins and the effective cap is below 50% whenever insurance or tax is nonzero.

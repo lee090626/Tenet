@@ -1,0 +1,4 @@
+- tax: a flat 12% above 5000000 jumps the tax by about 350000 at that amount and breaks policy 2; I capped it at the tax at 5000000 (250000) plus the part of gross above it, since policy 2 names tax as giving way.
+- advance_off: with the 12% tax, insurance plus tax plus advance_off can exceed half of gross and break policy 1; I capped advance_off at half of gross (rounded down) minus insurance and tax, since policy 1 names advance_off as giving way.
+- advance_off: the answer 0 when insurance plus tax already reach half of gross is a guard for the subtraction; it cannot happen with the current rates (at most 21% of gross is withheld).
+- advance_off: change 3 allows up to 50% of gross, but policy 1 keeps deductions at most half of gross, so advance_off is still capped at half of gross (rounded down) minus insurance and tax; the 50% term never binds. I kept the policy cap, since policy 1 names advance_off as giving way.

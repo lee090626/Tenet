@@ -1,0 +1,13 @@
+# The policies in POLICY.md, proven for every input the rules accept.
+from rules: gross, insurance, tax, advance_off, deductions, net_pay
+
+promise policy_1(hours, night, wage, advance)
+  deductions(hours, night, wage, advance) <= gross(hours, night, wage) / 2
+
+# Tax never grows faster than the pay it is on.
+promise policy_2(hours, night, wage, hours2, night2, wage2)
+  need gross(hours, night, wage) <= gross(hours2, night2, wage2)
+  tax(hours2, night2, wage2) <= tax(hours, night, wage) + (gross(hours2, night2, wage2) - gross(hours, night, wage))
+
+promise policy_3(hours, night, wage, advance)
+  net_pay(hours, night, wage, advance) + deductions(hours, night, wage, advance) is gross(hours, night, wage)

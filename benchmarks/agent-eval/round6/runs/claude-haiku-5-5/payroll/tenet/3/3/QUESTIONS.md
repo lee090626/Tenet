@@ -1,0 +1,2 @@
+- tax: 12% of gross above 5,000,000 would put tax above the tax at 5,000,000 plus the excess (policy 2), so tax gives way and is capped at 250000 + (gross - 5000000) for gross from 5,000,001 until the 12% figure is lower (about 5,397,727).
+- advance_off: with tax at 12%, insurance + tax + advance_off can exceed half of gross (policy 1), so advance_off gives way and is capped at gross / 2 - insurance - tax.

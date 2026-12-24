@@ -1,0 +1,1 @@
+- total_fee: "large boxes" is read as size 2 (large) and size 3 (extra large), i.e. size >= 2; size 0 and 1 (small, medium) get no weight discount.

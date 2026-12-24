@@ -1,0 +1,47 @@
+# The policies in POLICY.md, proven for every order the rules accept.
+from rules: pay, ship, deliver, cancel, refund
+
+promise pay_1(stage, price, paid, refunded, amount)
+  pay(stage, price, paid, refunded, amount).refunded <= pay(stage, price, paid, refunded, amount).paid
+
+promise pay_2(stage, price, paid, refunded, amount)
+  pay(stage, price, paid, refunded, amount).paid is pay(stage, price, paid, refunded, amount).price or ((pay(stage, price, paid, refunded, amount).stage is 0 or pay(stage, price, paid, refunded, amount).stage is 4) and pay(stage, price, paid, refunded, amount).paid is 0)
+
+promise pay_3(stage, price, paid, refunded, amount)
+  pay(stage, price, paid, refunded, amount).refunded is 0 or pay(stage, price, paid, refunded, amount).stage >= 3
+
+promise ship_1(stage, price, paid, refunded)
+  ship(stage, price, paid, refunded).refunded <= ship(stage, price, paid, refunded).paid
+
+promise ship_2(stage, price, paid, refunded)
+  ship(stage, price, paid, refunded).paid is ship(stage, price, paid, refunded).price or ((ship(stage, price, paid, refunded).stage is 0 or ship(stage, price, paid, refunded).stage is 4) and ship(stage, price, paid, refunded).paid is 0)
+
+promise ship_3(stage, price, paid, refunded)
+  ship(stage, price, paid, refunded).refunded is 0 or ship(stage, price, paid, refunded).stage >= 3
+
+promise deliver_1(stage, price, paid, refunded)
+  deliver(stage, price, paid, refunded).refunded <= deliver(stage, price, paid, refunded).paid
+
+promise deliver_2(stage, price, paid, refunded)
+  deliver(stage, price, paid, refunded).paid is deliver(stage, price, paid, refunded).price or ((deliver(stage, price, paid, refunded).stage is 0 or deliver(stage, price, paid, refunded).stage is 4) and deliver(stage, price, paid, refunded).paid is 0)
+
+promise deliver_3(stage, price, paid, refunded)
+  deliver(stage, price, paid, refunded).refunded is 0 or deliver(stage, price, paid, refunded).stage >= 3
+
+promise cancel_1(stage, price, paid, refunded)
+  cancel(stage, price, paid, refunded).refunded <= cancel(stage, price, paid, refunded).paid
+
+promise cancel_2(stage, price, paid, refunded)
+  cancel(stage, price, paid, refunded).paid is cancel(stage, price, paid, refunded).price or ((cancel(stage, price, paid, refunded).stage is 0 or cancel(stage, price, paid, refunded).stage is 4) and cancel(stage, price, paid, refunded).paid is 0)
+
+promise cancel_3(stage, price, paid, refunded)
+  cancel(stage, price, paid, refunded).refunded is 0 or cancel(stage, price, paid, refunded).stage >= 3
+
+promise refund_1(stage, price, paid, refunded, amount)
+  refund(stage, price, paid, refunded, amount).refunded <= refund(stage, price, paid, refunded, amount).paid
+
+promise refund_2(stage, price, paid, refunded, amount)
+  refund(stage, price, paid, refunded, amount).paid is refund(stage, price, paid, refunded, amount).price or ((refund(stage, price, paid, refunded, amount).stage is 0 or refund(stage, price, paid, refunded, amount).stage is 4) and refund(stage, price, paid, refunded, amount).paid is 0)
+
+promise refund_3(stage, price, paid, refunded, amount)
+  refund(stage, price, paid, refunded, amount).refunded is 0 or refund(stage, price, paid, refunded, amount).stage >= 3

@@ -1,0 +1,1 @@
+- total_fee: "island is always charged in full" conflicts with the 20000 cap if the cap cuts the island part; read as the cap applies to the whole total, so the island 6000 is never reduced by it (min(rest+island, 20000) equals min(rest, 20000-island)+island, so the result is the same either way)

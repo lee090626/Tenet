@@ -1,0 +1,2 @@
+- refund: a delivered order whose `refunded` already equals `paid` is not closed by the input, so it is treated as having nothing left to refund and throws (amount must be between 1 and `paid - refunded`, which is 0 here).
+- exchange: a delivered order with `refunded` above 0 would go to shipped with that refund, breaking policy 3 and the "same amounts" request; chosen: throw, since policy 3 names nothing that gives way.

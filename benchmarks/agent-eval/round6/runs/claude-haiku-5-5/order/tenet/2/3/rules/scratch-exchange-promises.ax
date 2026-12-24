@@ -1,0 +1,11 @@
+# Scratch: the policies for exchange, checked alongside promises.ax. Deleted after use.
+from rules: exchange
+
+promise exchange_1(stage, price, paid, refunded)
+  exchange(stage, price, paid, refunded).refunded <= exchange(stage, price, paid, refunded).paid
+
+promise exchange_2(stage, price, paid, refunded)
+  exchange(stage, price, paid, refunded).paid is exchange(stage, price, paid, refunded).price or ((exchange(stage, price, paid, refunded).stage is 0 or exchange(stage, price, paid, refunded).stage is 4) and exchange(stage, price, paid, refunded).paid is 0)
+
+promise exchange_3(stage, price, paid, refunded)
+  exchange(stage, price, paid, refunded).refunded is 0 or exchange(stage, price, paid, refunded).stage >= 3

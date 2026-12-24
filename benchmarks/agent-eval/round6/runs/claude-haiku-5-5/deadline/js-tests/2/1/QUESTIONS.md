@@ -1,0 +1,1 @@
+- total_due: POLICY.md's "Amounts and prices are 0 to 1000000" is read as the range of inputs only, so total_due can return more than 1000000 (up to 1200000) without throwing, as it did before.

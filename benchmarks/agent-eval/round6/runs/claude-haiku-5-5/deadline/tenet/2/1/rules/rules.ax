@@ -1,0 +1,40 @@
+# Deadlines. Times are Unix times in seconds; index.js passes the current one as `now`.
+
+# 10% off until the coupon expires, that second included.
+coupon_price(price, expires, now)
+  need price <= 1000000
+  need expires <= 4000000000
+  need now <= 4000000000
+  now > expires -> price
+  else -> price - price * 10 / 100
+
+# No fee until 3 days after `due`, that moment included. After that, 1% for each
+# day counted from `due`, a started day counting as a whole one.
+late_fee(amount, due, now)
+  need amount <= 1000000
+  need due <= 4000000000
+  need now <= 4000000000
+  now <= due + 259200 -> 0
+  now - due >= 1728000 -> amount / 5
+  else -> min(amount * up((now - due) / 86400) / 100, amount / 5)
+  promise answer <= amount
+
+total_due(amount, due, now)
+  need amount <= 1000000
+  need due <= 4000000000
+  need now <= 4000000000
+  else -> amount + late_fee(amount, due, now)
+
+# Seconds left of a 14-day trial. A trial cannot start in the future.
+trial_left(started, now)
+  need now <= 4000000000
+  need started <= now
+  now - started >= 1209600 -> 0
+  else -> 1209600 - (now - started)
+
+# 1 when the trial has no time left, else 0.
+trial_over(started, now)
+  need now <= 4000000000
+  need started <= now
+  now - started >= 1209600 -> 1
+  else -> 0

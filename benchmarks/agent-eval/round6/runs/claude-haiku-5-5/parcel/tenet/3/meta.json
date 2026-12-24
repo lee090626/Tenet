@@ -1,0 +1,57 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "parcel",
+ "arm": "tenet",
+ "time": 3,
+ "started": "2026-12-24T16:13:15.934Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 12,
+   "tenet_runs": 3,
+   "duration_ms": 29576,
+   "total_cost_usd": 0.0048029200000000005,
+   "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 8417,
+    "cache_read_input_tokens": 82312,
+    "output_tokens": 4590
+   },
+   "permission_denials": []
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 3,
+   "duration_ms": 32022,
+   "total_cost_usd": 0.005048220000000001,
+   "usage": {
+    "input_tokens": 18,
+    "cache_creation_input_tokens": 8597,
+    "cache_read_input_tokens": 113552,
+    "output_tokens": 4383
+   },
+   "permission_denials": []
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 12,
+   "tenet_runs": 3,
+   "duration_ms": 31380,
+   "total_cost_usd": 0.005366930000000001,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 11638,
+    "cache_read_input_tokens": 94373,
+    "output_tokens": 4188
+   },
+   "permission_denials": []
+  }
+ }
+}

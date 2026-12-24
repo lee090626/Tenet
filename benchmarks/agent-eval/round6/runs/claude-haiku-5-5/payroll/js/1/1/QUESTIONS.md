@@ -1,0 +1,1 @@
+- insurance: "the amount gross would be with the old night pay" read as hours * wage + floor(night * wage / 2), keeping the old half-wage rounding, then 9%.

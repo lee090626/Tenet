@@ -1,0 +1,2 @@
+- refund: the request gives no upper bound for `amount`; chose `paid - refunded` (the unrefunded part), so a larger amount throws, since policy 1 names nothing that gives way
+- exchange: the request says the amounts stay the same, but a delivered order with `refunded` above 0 would be shipped with `refunded` above 0, breaking policy 3, which names nothing that gives way; chose to throw in that case

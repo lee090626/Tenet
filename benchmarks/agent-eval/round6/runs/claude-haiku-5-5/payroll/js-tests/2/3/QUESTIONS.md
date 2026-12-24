@@ -1,0 +1,3 @@
+- night_pay: "earn the full hourly wage on top" read as an extra of exactly night * wage (base pay unchanged, no halving or rounding), so each night hour pays its base wage plus one more full wage.
+- employer_cost: "everything not mentioned keeps answering exactly as before" read as keeping its formula (gross + insurance) unchanged; its value still rises for inputs with night hours because gross now includes the larger night pay.
+- tax: policy 2 read as capping the new 12% rate above 5,000,000 at tax at exactly 5,000,000 (250,000 at the 5% rate) plus the gross above it, so tax between 5,000,000 and about 5,397,727 is gross - 4,750,000 rather than 12%.

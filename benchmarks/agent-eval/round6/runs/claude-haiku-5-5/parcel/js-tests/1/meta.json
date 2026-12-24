@@ -1,0 +1,59 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "parcel",
+ "arm": "js-tests",
+ "time": 1,
+ "started": "2026-12-24T15:52:17.537Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 0,
+   "duration_ms": 24476,
+   "total_cost_usd": 0.00397987,
+   "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 7423,
+    "cache_read_input_tokens": 43477,
+    "output_tokens": 4119
+   },
+   "permission_denials": []
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 0,
+   "duration_ms": 21285,
+   "total_cost_usd": 0.0030469600000000005,
+   "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 6315,
+    "cache_read_input_tokens": 43396,
+    "output_tokens": 2698
+   },
+   "permission_denials": []
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 8,
+   "tenet_runs": 0,
+   "duration_ms": 16770,
+   "total_cost_usd": 0.00254598,
+   "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 5561,
+    "cache_read_input_tokens": 42478,
+    "output_tokens": 2016
+   },
+   "permission_denials": []
+  }
+ },
+ "failure": "요구 오해",
+ "why": "코드는 맞지만, 섬 요금 전액이 정책 1과 어긋난다는 것을 QUESTIONS.md에 알리지 않음"
+}
