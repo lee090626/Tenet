@@ -164,8 +164,26 @@ guide in hand, failed runs of `tenet` fell from about 10 to 3 per attempt; with
 one, there were almost none before either. Three runs per condition, on tasks
 the improvements were made from.
 
+A fifth round was harder: four changes in a row to 15 functions that use one
+another, where doing just what the request says breaks one of nine written
+policies for some orders. Haiku only, six runs per condition:
+
+| | Fully correct |
+|---|---|
+| JS | 4 of 6 |
+| JS with random tests of the policies | 4 of 6 |
+| Tenet 8.0 | 3 of 6 |
+| Tenet after 8.0 | 6 of 6 |
+
+All three failures on 8.0 were one trap in the language itself:
+`up(a / b / c)` rounded in a way nobody would guess and still built. It is an
+error now. The last row was measured on the same task that showed the trap, and
+six runs are few, so read it as a good sign and not as proof. No Tenet run ever
+broke a policy; when a JS run was wrong, the agent said it was done and correct.
+Tenet took about a third more tool calls.
+
 What this does not measure: ambiguous or wrong specs, large codebases, and the
-cost of human review. If formal rules pay off, it is there.
+cost of human review.
 
 ---
 

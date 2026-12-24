@@ -1,0 +1,105 @@
+// Shop money rules. All inputs are whole numbers; an input out of range throws.
+
+function check(value, low, high) {
+  if (!Number.isInteger(value) || value < low || value > high) {
+    throw new RangeError(`out of range: ${value}`);
+  }
+}
+
+function checkGoods(price, qty) {
+  check(price, 0, 100000);
+  check(qty, 1, 100);
+}
+
+/** Percent off for a member tier. */
+export function member_rate(tier) {
+  check(tier, 0, 2);
+  if (tier === 0) return 0;
+  if (tier === 1) return 3;
+  return 5;
+}
+
+/** Goods amount before any discount. */
+export function goods(price, qty) {
+  checkGoods(price, qty);
+  return price * qty;
+}
+
+export function member_off(price, qty, tier) {
+  return Math.floor((goods(price, qty) * member_rate(tier)) / 100);
+}
+
+/** Coupon 0: none. 1: 2,000 off from 20,000. 2: 10% off, at most 15,000. 3: 5,000 off, never more than the goods left after member_off. */
+export function coupon_off(price, qty, tier, coupon) {
+  check(tier, 0, 2);
+  check(coupon, 0, 3);
+  const amount = goods(price, qty);
+  if (coupon === 1) return amount >= 20000 ? 2000 : 0;
+  if (coupon === 2) return Math.min(Math.floor(amount / 10), 15000);
+  if (coupon === 3) return Math.min(5000, amount - member_off(price, qty, tier));
+  return 0;
+}
+
+/** Goods amount after both discounts. */
+export function paid_goods(price, qty, tier, coupon) {
+  return goods(price, qty) - member_off(price, qty, tier) - coupon_off(price, qty, tier, coupon);
+}
+
+export function shipping(price, qty, remote) {
+  check(remote, 0, 1);
+  const base = goods(price, qty) >= 50000 ? 0 : 3000;
+  return remote === 1 ? base + 2500 : base;
+}
+
+export function order_total(price, qty, tier, coupon, remote) {
+  return paid_goods(price, qty, tier, coupon) + shipping(price, qty, remote);
+}
+
+/** What the shop keeps from the seller. */
+export function commission(price, qty, tier, coupon) {
+  return Math.floor((paid_goods(price, qty, tier, coupon) * 10) / 100);
+}
+
+export function seller_pay(price, qty, tier, coupon) {
+  return paid_goods(price, qty, tier, coupon) - commission(price, qty, tier, coupon);
+}
+
+export function points(price, qty, tier, coupon) {
+  return Math.min(Math.floor(paid_goods(price, qty, tier, coupon) / 100), 5000);
+}
+
+/** Points taken back when the order is returned after `days`. */
+export function points_back(price, qty, tier, coupon, days) {
+  check(days, 0, 365);
+  const given = points(price, qty, tier, coupon);
+  if (days <= 7) return given;
+  if (days <= 30) return Math.floor(given / 2);
+  return 0;
+}
+
+export function refund(price, qty, tier, coupon, days) {
+  check(days, 0, 365);
+  const paid = paid_goods(price, qty, tier, coupon);
+  if (days <= 7) return paid;
+  if (days <= 30) return Math.floor(paid / 2);
+  return 0;
+}
+
+/** Each month after the first. */
+export function monthly(price, qty, tier, coupon, remote, months) {
+  check(months, 2, 24);
+  return Math.floor(order_total(price, qty, tier, coupon, remote) / months);
+}
+
+/** The first month carries the remainder. */
+export function first_month(price, qty, tier, coupon, remote, months) {
+  const total = order_total(price, qty, tier, coupon, remote);
+  return total - monthly(price, qty, tier, coupon, remote, months) * (months - 1);
+}
+
+/** 0.05% of the total for each day late, for at most 30 days. */
+export function late_fee(price, qty, tier, coupon, remote, days) {
+  check(days, 0, 365);
+  const total = order_total(price, qty, tier, coupon, remote);
+  return Math.floor((total * Math.min(days, 30) * 5) / 10000);
+}
