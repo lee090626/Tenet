@@ -49,6 +49,7 @@ const about = {
 function prompt(task, arm, request) {
   const parts = {
     how: HOW[arm],
+    commands: arm === "tenet" ? "`tenet`, `node`" : "`node`",
     request: read(path.join(here, "tasks", task, "requests", `${request}.md`)),
     policy: read(path.join(here, "tasks", task, "POLICY.md")),
     guide: arm === "tenet" ? read(path.join(repo, "docs/quick-guide.md")) : "",

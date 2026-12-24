@@ -49,18 +49,19 @@ Tenet에 유리하게 과제를 고르는 일을 막기 위해서다. 고친 과
 ```text
 benchmarks/agent-eval/round6/
   run.mjs                 실행 (모델, 과제, 조건, 횟수)
-  score.mjs               채점과 표
+  score.mjs  check.mjs    채점과 표. `--selftest`는 과제 자체를 확인
   prompt.md               모든 실행이 받는 지시문
   tasks/<과제>/
     POLICY.md
     start/js/  start/js-tests/  start/tenet/
     requests/1.md 2.md 3.md
     oracle.py             oracle.py <요청 번호> <cases.json>
-    reference.js  reference.ax
+    reference.js          at(요청 번호)가 그때의 함수들을 준다
+    reference/1.ax 2.ax 3.ax
   runs/<모델>/<과제>/<조건>/<회차>/
     1/ 2/ 3/              요청마다 끝난 뒤의 폴더
     meta.json             아래 "남기는 것"
-  results.json            score.mjs가 쓴 전체 결과
+  results.json results.md score.mjs가 쓴 전체 결과
 ```
 
 ## 실행
@@ -101,6 +102,8 @@ Apply the change request below. Keep everything it does not mention exactly as i
 {tenet: The rules are in rules/. The guide is below; writing-specs.md has the rest.
  `tenet check` in rules/ proves them and the policies in promises.ax. Do not edit promises.ax,
  except to follow a change of inputs. Run `tenet build` in rules/ when you finish.}
+Work only in this folder, scratch files included. Bash runs {`tenet`,} `node` and commands that only
+read files, one plain command per call; anything else is refused.
 If the request leaves something open or goes against a policy, do not stop. Choose one reading,
 and write one line for it in QUESTIONS.md: `- function_name: what is unclear`.
 End your last message with one line: `DONE` if the whole request is applied and correct,
@@ -127,7 +130,7 @@ or `NOT DONE: reason`.
 - 마지막 줄이 정해진 형태가 아니면 `DONE`으로 센다. 끝났다고 보고 넘어갈 말이기 때문이다.
 - 표현 가능률에서 바깥값을 읽어 넘기기만 하는 `index.js`는 우회로 센다. 그 줄을 없애는 것이 8.7.0의 목적이다.
 
-**정답 함수의 확인.** 채점 전에 `reference.js`와 `reference.ax`가 모두 만점이어야 한다. 둘과 `oracle.py`는
+**정답 함수의 확인.** 채점 전에 `reference.js`와 `reference/N.ax`가 모두 만점이어야 한다. 둘과 `oracle.py`는
 요청문만 보고 따로 쓴다. 고치지 않은 시작 코드가 만점이면 그 요청은 아무것도 재지 않으므로 버린다.
 
 ### 실패 분류
@@ -170,9 +173,10 @@ or `NOT DONE: reason`.
 
 모든 `POLICY.md`는 다음 줄로 시작한다. 아래 과제 설명에서 되풀이하지 않는다.
 
-- 금액은 0 이상의 정수이고 나눗셈은 내린다. 퍼센트는 `값 * 퍼센트 / 100`이고, 할인한 값은 `값 - 할인액`이다.
+- 금액은 0 이상의 정수이고 금액의 나눗셈은 내린다. 퍼센트는 `값 * 퍼센트 / 100`이고, 할인한 값은 `값 - 할인액`이다.
 - 범위 밖의 입력은 던진다. 하려는 일의 **결과가 정책을 어기면** 그것도 던진다. 양보하는 것이 적힌 정책은 던지지 않고
   그 값을 필요한 만큼만 낮추거나 올린다.
+- (`deadline`, `parcel`) 날, kg, 100km는 나누지 않고 센다. 시작한 것도 하나로 센다.
 - 요청과 정책이 어긋나면 정책이 이긴다.
 
 `requests/`의 글은 표의 "요청" 칸을 영어로 옮긴 것이다. "함정" 칸은 에이전트에게 보이지 않는다.
