@@ -10,13 +10,13 @@ writes a rule, `tenet` proves it for **every allowed input** with the Z3 SMT
 solver or refuses it, and the rule becomes an ordinary library for JS/TS, Rust,
 Python or Go, or WebAssembly.
 
-**Status: stable (7.2.3).** The tool works end to end and is released for
+**Status: stable (8.0.0).** The tool works end to end and is released for
 Linux, Windows and macOS. It does not meet all of [its goals](#what-it-is-for)
 yet, and whether it helps agents is not shown: see
 [the experiment](#an-experiment-do-coding-agents-need-this) and
 [What I learned](#what-i-learned).
 
-> **Renamed in 7.0:** Synthetix and the `axiom` command are now **Tenet**: the `tenet` command, `tenet.toml`, `tenet.*` VS Code settings and the npm package `tenet-lang`. During 7.x the old names still work: the `axiom` command (installed by npm), `synthetix.toml`, `synthetix.*` settings and the `synthetix-cli` npm package.
+> **Renamed in 7.0:** Synthetix and the `axiom` command are now **Tenet**: the `tenet` command, `tenet.toml`, `tenet.*` VS Code settings and the npm package `tenet-lang`. The old names still work: the `axiom` command (installed by npm), `synthetix.toml`, `synthetix.*` settings and the `synthetix-cli` npm package.
 
 ---
 

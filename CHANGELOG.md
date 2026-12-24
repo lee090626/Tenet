@@ -1,5 +1,27 @@
 # Changelog
 
+## 8.0.0 - 2026-12-24
+
+This release makes the language easier for small AI models and its checks the same on every computer. In a small test, Haiku writing ten rules without a guide had about 3 failed runs instead of 10; with a guide there were almost none before or after ([benchmarks/agent-eval](benchmarks/agent-eval)).
+
+### Breaking
+
+- `tenet check` and `tenet build` fail when the project folder has an `.ax` file whose rules nothing uses, and name it. Before, they passed without reading it. Import its rules, delete it, or move it out of the project folder. Hidden folders, `dist`, `target`, `node_modules` and folders with their own `tenet.toml` are left out; `tenet dev` only warns (#303).
+- Generated code computes the answer as the rule writes it. The build no longer looks for a cheaper form, so `price * 8` stays a multiplication. Answers are the same; the code and the WebAssembly may differ from 7.2.3 (#303).
+- Many error messages have new wording, and one run can report several, one after another. Tools that match the text need an update (#303).
+
+### Added
+
+- `tenet guide` prints the language on one page, also in `docs/quick-guide.md` (#303).
+- Lines written the JavaScript or Python way (`==`, `&&`, `%`, `? :`, `if`, `return`, `let`, `Math.`) are answered with what to write instead, and a misspelled name with the nearest one (#303).
+
+### Changed
+
+- Every mistake found in a file is reported in one run. In files with types, lists or `repeat`, mistakes in how a line is written still come one at a time (#303).
+- A rule with one answer can be written `else -> value`. `always -> value` still works (#303).
+- Promise checks, `tenet diff` and `tenet analyze` stop after a fixed amount of work instead of a fixed time, so every computer gives the same result. `--timeout-ms` of `diff` and `analyze` now sets about that many milliseconds of work on a fast computer (#303).
+- The error for a value that is not defined names the rule and its inputs (#303).
+
 ## 7.2.3 - 2026-12-23
 
 A patch release for speed: `tenet build` is about four times faster on the examples in this repository. Rules, their answers and the generated code are the same as in 7.2.2.
