@@ -1,0 +1,2 @@
+- coupon_price: 15% of price is more than 100000 above price 666666, so policy 3 caps the discount at 100000; I applied the cap (the request does not mention it).
+- coupon_end: for a coupon whose expiry falls inside the weekend opening, I took it to work through Saturday 01:59:59 UTC of that same week, inclusive.

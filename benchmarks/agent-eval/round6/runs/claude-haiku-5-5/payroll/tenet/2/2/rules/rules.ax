@@ -1,0 +1,164 @@
+# Payroll rules. All amounts are whole.
+
+# Hours above 200 earn half the hourly wage extra, rounded down once.
+base_pay(hours, wage)
+  need hours <= 300
+  need wage >= 10000 and wage <= 100000
+  hours <= 200 -> hours * wage
+  else -> hours * wage + (hours - 200) * wage / 2
+  example base_pay(201, 10001) is 2015201
+
+# Extra pay for night hours: the full hourly wage.
+night_pay(night, wage)
+  need night <= 300
+  need wage >= 10000 and wage <= 100000
+  else -> night * wage
+  example night_pay(3, 10001) is 30003
+
+# Night pay as it was before the raise: half the hourly wage. Used by insurance and union_fee.
+old_night_pay(night, wage)
+  need night <= 300
+  need wage >= 10000 and wage <= 100000
+  else -> night * wage / 2
+
+# The amount insurance and union_fee are taken from: gross with the old night pay.
+insured_pay(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> base_pay(hours, wage) + old_night_pay(night, wage)
+
+gross(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> base_pay(hours, wage) + night_pay(night, wage)
+  promise answer <= 100000000
+
+# Insurance as asked, before policy 1 takes anything back: 9% of the insured pay, at least 30000 when gross is above 0.
+insurance_asked(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  pay = gross(hours, night, wage)
+  pay > 0 -> max(30000, insured_pay(hours, night, wage) * 9 / 100)
+  else -> 0
+  promise answer <= 10000000
+
+# Union fee as asked, before policy 1 takes anything back.
+union_asked(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  else -> insured_pay(hours, night, wage) / 100
+
+# What is taken back of money paid in advance, as asked, before policy 1.
+advance_asked(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> min(advance, gross(hours, night, wage) * 30 / 100)
+
+# How far the deductions as asked go over half of gross, rounded down (0 when they do not).
+over_half(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  total = insurance_asked(hours, night, wage) + union_asked(hours, night, wage) + tax(hours, night, wage) + advance_asked(hours, night, wage, advance)
+  half = gross(hours, night, wage) / 2
+  total <= half -> 0
+  else -> total - half
+
+# Policy 1, step 1: what is still over once advance_off has given way.
+left_after_advance(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  over = over_half(hours, night, wage, advance)
+  asked = advance_asked(hours, night, wage, advance)
+  over <= asked -> 0
+  else -> over - asked
+
+# Policy 1, step 2: what is still over once union_fee has given way.
+left_after_union(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  left = left_after_advance(hours, night, wage, advance)
+  fee = union_asked(hours, night, wage)
+  left <= fee -> 0
+  else -> left - fee
+
+# Tax: nothing up to 2,000,000; 5% of everything up to 5,000,000; 12% above that; 20% above 10,000,000.
+# Each rate change is held by policy 2: tax stays at most the tax at that amount plus the gross above it.
+tax(hours, night, wage)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  pay = gross(hours, night, wage)
+  pay <= 2000000 -> 0
+  pay > 10000000 -> min(pay * 20 / 100, pay - 8800000)
+  pay > 5000000 -> min(pay * 12 / 100, pay - 4750000)
+  else -> min(pay * 5 / 100, pay - 2000000)
+  promise answer <= 20000000
+
+# What is taken back of money paid in advance.
+advance_off(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  asked = advance_asked(hours, night, wage, advance)
+  over = over_half(hours, night, wage, advance)
+  over >= asked -> 0
+  else -> asked - over
+  promise answer <= 3000000
+
+# Policy 1, step 2 for the union fee: it gives way once advance_off has.
+union_fee(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  fee = union_asked(hours, night, wage)
+  left = left_after_advance(hours, night, wage, advance)
+  left >= fee -> 0
+  else -> fee - left
+  promise answer <= 1000000
+
+# Policy 1, step 3: insurance gives way last, once advance_off and union_fee have.
+insurance(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  asked = insurance_asked(hours, night, wage)
+  left = left_after_union(hours, night, wage, advance)
+  left >= asked -> 0
+  else -> asked - left
+  promise answer <= 10000000
+
+deductions(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> insurance(hours, night, wage, advance) + union_fee(hours, night, wage, advance) + tax(hours, night, wage) + advance_off(hours, night, wage, advance)
+
+net_pay(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> gross(hours, night, wage) - deductions(hours, night, wage, advance)
+
+employer_cost(hours, night, wage, advance)
+  need hours <= 300
+  need night <= hours
+  need wage >= 10000 and wage <= 100000
+  need advance <= 3000000
+  else -> gross(hours, night, wage) + insurance(hours, night, wage, advance)

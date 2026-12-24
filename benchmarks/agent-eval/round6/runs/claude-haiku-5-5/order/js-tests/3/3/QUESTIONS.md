@@ -1,0 +1,3 @@
+- refund: "paid left" read as paid minus refunded (the new total); the order closes when that is under 1000, and `paid` stays at the price while closed (policy 2)
+- cancel: when nothing was refunded yet and paid is 3001 to 3099, the total given back would be 1 to 99, which breaks policy 5 and nothing names what gives way; read as throwing
+- exchange: a cheaper item would give back a refund while the order goes to shipped, which breaks policy 3 (refunded only in delivered and closed) and also policy 2 (paid must equal the new price, but paid stays at the old price); nothing names what gives way, so read as throwing. A higher price with refunded above 0 also stays in shipped with refunded above 0, which breaks policy 3, so that throws too

@@ -1,0 +1,1 @@
+- late_fee: "from the 11th day on" is read as the 11th day counted from `due` (days 1 to 10 are the first 10 started days after `due`, including the grace-period days), so days 1 to 10 add 1% each and day 11 onward adds 2% each.

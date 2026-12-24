@@ -186,7 +186,7 @@ async function worker() {
         break;
       }
       console.log(`${name}: INVALID ${invalid}`);
-      fs.appendFileSync(path.join(here, "runs", opt.model, "invalid.txt"), `${new Date().toISOString()} ${name}: ${invalid.replaceAll("\n", " ")}\n`);
+      fs.appendFileSync(path.join(here, "runs", opt.model, "invalid.txt"), `${new Date().toISOString()} ${name}: ${invalid.replaceAll("\n", " ").replaceAll(os.homedir(), "~")}\n`);
       if (tries === 3) {
         console.log(`${name}: given up after 3 invalid tries`);
         process.exitCode = 1;

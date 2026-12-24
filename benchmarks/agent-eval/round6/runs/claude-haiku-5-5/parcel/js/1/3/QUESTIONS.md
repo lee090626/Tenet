@@ -1,0 +1,1 @@
+- total_fee: "island is always charged in full" vs. the 20000 cap on total_fee. Chose: the cap applies to the whole sum (island included), so for island=1 the rest is reduced to 14000 and the island's 6000 is never cut or discounted; the total stays equal to min(sum, 20000) as before.

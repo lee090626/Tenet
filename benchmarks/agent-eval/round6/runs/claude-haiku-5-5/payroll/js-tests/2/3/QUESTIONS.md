@@ -1,0 +1,5 @@
+- insurance: it takes no advance, but policy 1 lets the advance change insurance, so it reports the value with no advance taken (advance 0).
+- union_fee: it takes no advance, but policy 1 can cut it, so it reports the value with no advance taken (advance 0).
+- insurance: the 30000 minimum (when gross is above 0) gives way to policy 1 when deductions would exceed half of gross, so insurance can fall below 30000 for small gross; policy wins over the request.
+- union_fee: the new 15000 minimum (when gross is above 0) gives way to policy 1 when deductions would exceed half of gross, so union_fee can fall below 15000 for small gross (down to 0); policy wins over the request.
+- tax: policy 2 is applied at each band amount (2000000, 5000000, 10000000), using the tax at that amount at its lower rate (0, 250000, 1200000).

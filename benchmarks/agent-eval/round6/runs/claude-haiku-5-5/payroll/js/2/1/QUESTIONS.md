@@ -1,0 +1,3 @@
+- insurance: policy 1 lists insurance as something that gives way, but insurance takes no advance input; I settle it at advance 0 (policy 1 cannot actually trigger, since the rates total under half of gross).
+- union_fee: same as insurance; settled at advance 0.
+- deductions: policy 1 "half of gross" is read as the new gross (full night pay and overtime), while insurance and union_fee stay on the old-night-pay amount as the request says.

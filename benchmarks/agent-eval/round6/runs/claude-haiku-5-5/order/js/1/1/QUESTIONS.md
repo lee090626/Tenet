@@ -1,0 +1,2 @@
+- refund: the request allows `amount` of 1 or more, but policy 5 says `refunded` must be 0 or at least 100; I followed the policy, so a first refund of 1 to 99 throws, while later refunds may be any amount of at least 1 as long as the total stays at 100 or more.
+- refund: the request gives no upper limit for `amount`; I read it as at most `paid - refunded`, which policy 1 requires, so going over throws.

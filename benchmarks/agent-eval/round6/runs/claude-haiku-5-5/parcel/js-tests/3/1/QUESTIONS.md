@@ -1,0 +1,1 @@
+- total_fee: "large boxes" is ambiguous; treated as size 2 (large) and size 3 (extra large), both get 5% off the weight fee

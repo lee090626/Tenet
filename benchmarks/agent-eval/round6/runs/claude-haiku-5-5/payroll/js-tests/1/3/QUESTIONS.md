@@ -1,0 +1,4 @@
+- base_pay: the request does not say whether overtime (hours above 200) is counted separately from night hours; I count it on total `hours`, independent of how many of them are night hours.
+- insurance: the at-least-30000 request conflicts with policy 1 for small gross (30000 is more than half of gross); I let policy 1 win, so insurance is cut below 30000 (down to 0) when deductions would exceed half of gross.
+- insurance: it now needs the advance to give the right amount under policy 1 (advance_off gives way first), so I added an optional `advance` argument defaulting to 0; the same optional argument is added to union_fee and employer_cost.
+- union_fee: the at-least-15000 request conflicts with policy 1 for small gross (15000 is more than half of gross); I let policy 1 win, so union_fee is cut below 15000 (down to 0, after advance_off) when deductions would exceed half of gross.

@@ -1,0 +1,3 @@
+- tax: "above 5000000" and "above 10000000" are read as strictly above, so exactly 5000000 is still taxed at 5% and exactly 10000000 at 12%.
+- tax: 12% and 20% of all of gross would jump tax past policy 2 at 5000000 and 10000000, so tax is capped there (tax gives way): above 5000000 it is at most pay - 4750000, above 10000000 at most pay - 8800000.
+- insurance: the at-least-30000 floor conflicts with policy 1 for small gross, and insurance gives way last, so it falls below 30000 where deductions would pass half of gross (e.g. insurance(1, 0, 10001) is 5000).

@@ -1,0 +1,4 @@
+- deductions: policy 1 is applied to the total of deductions (the smaller of the sum and half of gross), not by changing advance_off, union_fee or insurance on their own, since union_fee and insurance take no advance input; their standalone answers stay as requested.
+- insurance: the at-least-30000 floor gives way to policy 1 when half of gross is below it, so deductions stay at or under half of gross.
+- tax: at 5,000,000 and 10,000,000 the higher rate is capped at the tax at that amount plus the part of gross above it (policy 2), so tax rises without a jump; the cap is applied to the 12% and 20% tiers as written.
+- union_fee: the 15000 floor (when gross is above 0) stays in union_fee itself; where it pushes deductions over half of gross, policy 1 is applied to the total in deductions, as for insurance, so union_fee standalone stays at least 15000.

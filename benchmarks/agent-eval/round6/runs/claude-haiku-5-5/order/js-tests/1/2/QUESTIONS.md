@@ -1,0 +1,4 @@
+- refund: amount may be at most paid - refunded (policy 1 forbids refunding more than remains); larger amounts throw.
+- refund: a first partial refund of 1 to 99 would make refunded 1 to 99, breaking policy 5 with nothing named to give way, so it throws.
+- cancel: after shipping, when the part of paid not refunded yet less 3000 is 1 to 99 and nothing is refunded yet, refunding it would break policy 5 with nothing named to give way, so it throws.
+- cancel: "refunded is again the total" is read as refunded becoming the earlier refunds plus the amount given back now.

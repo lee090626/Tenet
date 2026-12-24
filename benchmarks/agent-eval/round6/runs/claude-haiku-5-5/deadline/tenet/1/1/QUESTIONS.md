@@ -1,0 +1,1 @@
+- late_fee: after the 3-day grace the days are counted from `due`, so the first charged day (day 4) is 4% at once, not 1%; I read the request literally.

@@ -1,0 +1,2 @@
+- total_fee: "large boxes" read as size 2 only (the "large" option), not size 2 and 3 (extra large); the 5% discount is applied to weight_fee inside a new helper weight_part.
+- total_fee: "always charged in full" for the island fee read as keeping the island fee whole when the 20000 cap applies, so the cap now reduces the other fees (weight, distance, size) instead of the island fee.

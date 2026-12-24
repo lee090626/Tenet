@@ -1,0 +1,61 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "parcel",
+ "arm": "tenet",
+ "time": 3,
+ "started": "2026-12-24T17:04:55.577Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 12,
+   "tenet_runs": 3,
+   "duration_ms": 32089,
+   "total_cost_usd": 0.00931142,
+   "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 27251,
+    "cache_read_input_tokens": 132682,
+    "output_tokens": 5066
+   },
+   "permission_denials": [
+    "find . -path ./node_modules -prune -o -type f -print | head -100 && echo --- && cat promises.ax 2>/dev/null; echo ---; ls rules; for f in rules/*; do echo \"== $f\"; cat \"$f\"; done"
+   ]
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 7,
+   "tenet_runs": 2,
+   "duration_ms": 25762,
+   "total_cost_usd": 0.0035345000000000003,
+   "usage": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 6107,
+    "cache_read_input_tokens": 61840,
+    "output_tokens": 3387
+   },
+   "permission_denials": []
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 10,
+   "tenet_runs": 2,
+   "duration_ms": 19423,
+   "total_cost_usd": 0.0026821300000000005,
+   "usage": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 5213,
+    "cache_read_input_tokens": 59583,
+    "output_tokens": 2085
+   },
+   "permission_denials": [
+    "for f in rules/rules.ax rules/promises.ax rules/tenet.toml QUESTIONS.md POLICY.md package.json; do echo \"=== $f\"; cat \"$f\"; echo; done"
+   ]
+  }
+ }
+}

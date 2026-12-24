@@ -1,0 +1,64 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "deadline",
+ "arm": "tenet",
+ "time": 3,
+ "started": "2026-12-24T17:06:22.674Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 15,
+   "tenet_runs": 3,
+   "duration_ms": 76083,
+   "total_cost_usd": 0.016533660000000002,
+   "usage": {
+    "input_tokens": 20,
+    "cache_creation_input_tokens": 35370,
+    "cache_read_input_tokens": 265966,
+    "output_tokens": 13596
+   },
+   "permission_denials": [
+    "for f in rules/promises.ax rules/rules.ax rules/tenet.toml POLICY.md quick-guide.md index.js package.json; do echo \"=== $f\"; cat \"$f\"; echo; done",
+    "mkdir -p /private/tmp/claude-501/s/366168313100/scratchpad && cat > /private/tmp/claude-501/s/366168313100/scratchpad/check.mjs <<'EOF'\nimport * as rules from \"/private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/deadline-tenet-3/rules/dist/contracts.js\";\n\nconst ref = (amount, due, now) => {\n  if (now <= due + 259200) return 0;\n  const d = Math.ceil((now - due) / 86400);\n  const P = d <= 10 ? d : 2 * d - 10;\n  return Math.min(Math.floor(amount * P / 100), Math.floor(amount / 5));\n};\n\nlet bad = 0, n = 0;\nconst check = (a, d, t) => {\n  n++;\n  const got = rules.late_fee(a, d, t);\n  const want = ref(a, d, t);\n  if (got !== want) { bad++; if (bad < 10) console.log(\"MISMATCH\", a, d, t, got, want); }\n  const tot = rules.total_due(a, d, t);\n  if (tot !== a + want) { bad++; console.log(\"TOTAL MISMATCH\", a, d, t, tot); }\n};\n// boundaries around grace end, every day boundary, and the 10/11 and 20 day points\nconst due = 1000000;\nfor (const amt of [0, 1, 4, 5, 99, 100, 999, 1000000]) {\n  for (let x = 0; x <= 2000000; x += 1) {\n    if (x <= 259205 || (x >= 863995 && x <= 864005) || (x >= 1727995 && x <= 1728005)) check(amt, due, due + x);\n  }\n  for (let k = 0; k <= 40; k++) for (const o of [-1, 0, 1]) {\n    const x = k * 86400 + o; if (x >= 0) check(amt, due, due + x);\n  }\n}\n// random\nfor (let i = 0; i < 200000; i++) {\n  const amt = Math.floor(Math.random() * 1000001);\n  const d = Math.floor(Math.random() * 4000000001);\n  const t = Math.min(4000000000, d + Math.floor(Math.random() * 3000000) - 200000);\n  if (t < 0) continue;\n  check(amt, d, t);\n}\nconsole.log(\"checked\", n, \"bad\", bad);\n\n// now before due -> 0, not a throw\nconsole.log(\"before due:\", rules.late_fee(500, 2000, 1000));\n// throws\nfor (const args of [[1000001, 0, 0], [0, 4000000001, 0], [0, 0, 4000000001]]) {\n  try { rules.late_fee(...args); console.log(\"NO THROW\", args); } catch (e) { console.log(\"throws ok\", args); }\n}\nconsole.log(\"examples:\", rules.late_fee(80, 3, 3999999999), rules.late_fee(100, 9, 1727999), rules.late_fee(100, 0, 259200), rules.late_fee(100, 0, 259201));\nEOF\nnode /private/tmp/claude-501/s/366168313100/scratchpad/check.mjs"
+   ]
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 10,
+   "tenet_runs": 4,
+   "duration_ms": 58812,
+   "total_cost_usd": 0.009386870000000002,
+   "usage": {
+    "input_tokens": 20,
+    "cache_creation_input_tokens": 15207,
+    "cache_read_input_tokens": 153997,
+    "output_tokens": 9607
+   },
+   "permission_denials": [
+    "which tenet; cd rules && tenet check; echo \"exit $?\"; grep -n -i \"mod\\b\\|precedence\\|priority\\|order of\" ../writing-specs.md | head -40"
+   ]
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 13,
+   "tenet_runs": 2,
+   "duration_ms": 42521,
+   "total_cost_usd": 0.00690389,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 11694,
+    "cache_read_input_tokens": 103949,
+    "output_tokens": 7048
+   },
+   "permission_denials": [
+    "for f in rules/rules.ax rules/promises.ax rules/tenet.toml POLICY.md QUESTIONS.md index.js package.json; do echo \"=== $f\"; cat \"$f\"; echo; done"
+   ]
+  }
+ }
+}

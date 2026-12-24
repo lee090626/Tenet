@@ -1,0 +1,2 @@
+- total_fee: "large boxes" is ambiguous; treated as size 2 (large) and size 3 (extra large), both get 5% off the weight fee
+- total_fee: island fee "always charged in full" vs. the 20000 cap (which gives way at total_fee); treated as the cap reducing the total only, so total_fee = min(sum with island 6000, 20000), which is the same number whichever part the cut is attributed to

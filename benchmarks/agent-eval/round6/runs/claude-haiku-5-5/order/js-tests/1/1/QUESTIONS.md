@@ -1,0 +1,2 @@
+- refund: amount may be at most paid - refunded (policy 1 forbids refunding more than remains); larger amounts throw.
+- refund: a first partial refund of 1 to 99 would make refunded 1 to 99, breaking policy 5 with nothing named to give way, so it throws.

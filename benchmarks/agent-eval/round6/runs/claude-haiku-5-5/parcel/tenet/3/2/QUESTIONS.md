@@ -1,0 +1,2 @@
+- total_fee: "large boxes" read as size 2 only (the policy's "large"); size 3 (extra large) gets no 5% off.
+- total_fee: "always charged in full" read as "never discounted"; the island fee is added after the 5% off, as before. The 20000 cap still applies to the total, so it can cut the island fee when the total would exceed 20000 (the total is the same either way).

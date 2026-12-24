@@ -1,0 +1,6 @@
+- insurance: policy 1 lists insurance as something that gives way, but insurance takes no advance input; I settle it at advance 0 (policy 1 cannot actually trigger, since the rates total under half of gross).
+- union_fee: same as insurance; settled at advance 0.
+- deductions: policy 1 "half of gross" is read as the new gross (full night pay and overtime), while insurance and union_fee stay on the old-night-pay amount as the request says.
+- insurance: the 30,000 minimum is applied before policy 1 trims deductions, so when policy 1 takes insurance down it can fall below 30,000 (policy wins over the request).
+- tax: the new 12% and 20% rates keep policy 2's cap at each threshold passed (2,000,000, 5,000,000, 10,000,000), with tax at those amounts read as 0, 250,000 and 1,200,000.
+- union_fee: the 15,000 minimum is applied before policy 1 trims deductions, like insurance's 30,000 minimum, so policy 1 can take union_fee below 15,000 (policy wins over the request).

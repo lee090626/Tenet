@@ -1,0 +1,30 @@
+# Parcel fees. All amounts are whole.
+
+# 2000, plus 300 for each started kilogram.
+weight_fee(weight)
+  need weight >= 1 and weight <= 30000
+  else -> 2000 + up(weight / 1000) * 300
+
+# 600 for each started 100 km.
+distance_fee(km)
+  need km <= 500
+  else -> up(km / 100) * 600
+
+size_fee(size)
+  need size <= 3
+  size is 0 -> 0
+  size is 1 -> 1000
+  size is 2 -> 2500
+  else -> 4000
+
+island_fee(island)
+  need island <= 1
+  else -> island * 6000
+
+total_fee(weight, km, size, island)
+  need weight >= 1 and weight <= 30000
+  need km <= 500
+  need size <= 3
+  need island <= 1
+  size is 2 -> min(weight_fee(weight) - weight_fee(weight) * 5 / 100 + distance_fee(km) + size_fee(size) + island_fee(island), 20000)
+  else -> min(weight_fee(weight) + distance_fee(km) + size_fee(size) + island_fee(island), 20000)

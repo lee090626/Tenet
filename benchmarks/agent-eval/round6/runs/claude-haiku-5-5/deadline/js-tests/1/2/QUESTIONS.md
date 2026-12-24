@@ -1,0 +1,1 @@
+- coupon_price: the request does not say which rate applies to a coupon that expires inside the weekend opening and is used after its expiry second but before the opening ends; I took 15% (the rate in force at the time of use).

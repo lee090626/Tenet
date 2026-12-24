@@ -1,0 +1,1 @@
+- total_fee: "large boxes" is ambiguous; read as size 2 (the "large" label), not size 3 (extra large), so only size 2 gets the 5% weight discount.

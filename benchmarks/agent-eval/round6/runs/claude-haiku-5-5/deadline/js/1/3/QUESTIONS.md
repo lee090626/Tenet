@@ -1,0 +1,1 @@
+- coupon_price: "still works until they end" read as: a coupon expiring inside a weekend window stays valid until that window ends (01:59:59 Sat), only within that same window; 15% applies whenever the current time is in the window, even if the coupon expired earlier in the same window.

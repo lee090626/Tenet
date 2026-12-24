@@ -1,0 +1,2 @@
+- total_fee: "large boxes" read as size is 2 only (POLICY.md names 2 "large"); extra large (size 3) keeps the full weight_fee. Say if size 3 should get the 5% too.
+- island_fee: "always charged in full" read as the island fee being 6000 flat and never discounted; the 20000 cap on total_fee still applies (policy 1 names total_fee as what gives way), so with a large total the island fee may not appear in full in total_fee. Say if the island fee should instead be exempt from the cap.

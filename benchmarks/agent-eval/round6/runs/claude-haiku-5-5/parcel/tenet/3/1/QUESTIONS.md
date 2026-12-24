@@ -1,0 +1,1 @@
+- total_fee: "large boxes" read as size 2 only (the policy's "large"); size 3 (extra large) gets no 5% off.

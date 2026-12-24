@@ -1,0 +1,59 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "order",
+ "arm": "tenet",
+ "time": 3,
+ "started": "2026-12-24T17:12:38.347Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 21,
+   "tenet_runs": 8,
+   "duration_ms": 75889,
+   "total_cost_usd": 0.01724935,
+   "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 38094,
+    "cache_read_input_tokens": 352835,
+    "output_tokens": 12200
+   },
+   "permission_denials": []
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 8,
+   "tenet_runs": 3,
+   "duration_ms": 65410,
+   "total_cost_usd": 0.01135257,
+   "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 19983,
+    "cache_read_input_tokens": 115157,
+    "output_tokens": 12406
+   },
+   "permission_denials": []
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 15,
+   "tenet_runs": 3,
+   "duration_ms": 75369,
+   "total_cost_usd": 0.016075869999999996,
+   "usage": {
+    "input_tokens": 28,
+    "cache_creation_input_tokens": 30168,
+    "cache_read_input_tokens": 352647,
+    "output_tokens": 13026
+   },
+   "permission_denials": [
+    "grep -o \"export function exchange[^(]*([^)]*)\" dist/contracts.js | head; mkdir -p /private/tmp/claude-501/s/158715431400/scratchpad && cat > /private/tmp/claude-501/s/158715431400/scratchpad/check.mjs <<'EOF'\nimport * as c from \"/private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/order-tenet-3/rules/dist/contracts.js\";\nconst t = (name, f) => { try { console.log(name, JSON.stringify(f())); } catch (e) { console.log(name, \"THROWS\", e.message); } };\nt(\"increase 10->15\", () => [c.exchange__stage(3,10,10,0,15), c.exchange__price(3,10,10,0,15), c.exchange__paid(3,10,10,0,15), c.exchange__refunded(3,10,10,0,15)]);\nt(\"equal 10->10\", () => [c.exchange__stage(3,10,10,0,10), c.exchange__paid(3,10,10,0,10)]);\nt(\"decrease 10->5\", () => c.exchange__paid(3,10,10,0,5));\nt(\"not delivered\", () => c.exchange__stage(2,10,10,0,15));\nt(\"has refund\", () => c.exchange__stage(3,10,10,1,15));\nEOF\nnode /private/tmp/claude-501/s/158715431400/scratchpad/check.mjs"
+   ]
+  }
+ }
+}

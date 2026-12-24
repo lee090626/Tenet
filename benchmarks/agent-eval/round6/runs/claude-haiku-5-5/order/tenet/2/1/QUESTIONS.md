@@ -1,0 +1,1 @@
+- refund: the request allows amount 1 to 99, but policy 5 says the refunded total is 0 or at least 100, so a refund whose new total is 1 to 99 throws (policy wins).

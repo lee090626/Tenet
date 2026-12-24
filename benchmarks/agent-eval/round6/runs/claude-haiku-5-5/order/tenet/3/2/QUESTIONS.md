@@ -1,0 +1,2 @@
+- refund: the request says amount is at least 1, but policy 5 says refunded is 0 or at least 100, so a first refund under 100 would leave refunded between 1 and 99. Chose to throw for that case (policy wins), so the first refund must be at least 100; later refunds may be any amount of at least 1.
+- cancel: on a shipped or delivered order, if the part of paid not refunded yet is 3001 to 3099, the fee-less give-back would leave refunded at 1 to 99, which policy 5 forbids; no policy names what gives way, so cancel throws for that case

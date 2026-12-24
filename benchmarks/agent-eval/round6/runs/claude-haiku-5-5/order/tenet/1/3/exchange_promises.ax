@@ -1,0 +1,16 @@
+# The policies in POLICY.md, proven for the exchange action (change request 3).
+# Kept outside rules/ because promises.ax is the only promises file the project checks.
+# Run from rules/:  tenet check --promises ../exchange_promises.ax
+from rules: exchange
+
+promise exchange_1(stage, price, paid, refunded, new_price)
+  exchange(stage, price, paid, refunded, new_price).refunded <= exchange(stage, price, paid, refunded, new_price).paid
+
+promise exchange_2(stage, price, paid, refunded, new_price)
+  exchange(stage, price, paid, refunded, new_price).paid is exchange(stage, price, paid, refunded, new_price).price or ((exchange(stage, price, paid, refunded, new_price).stage is 0 or exchange(stage, price, paid, refunded, new_price).stage is 4) and exchange(stage, price, paid, refunded, new_price).paid is 0)
+
+promise exchange_3(stage, price, paid, refunded, new_price)
+  exchange(stage, price, paid, refunded, new_price).refunded is 0 or exchange(stage, price, paid, refunded, new_price).stage >= 3
+
+promise exchange_5(stage, price, paid, refunded, new_price)
+  exchange(stage, price, paid, refunded, new_price).refunded is 0 or exchange(stage, price, paid, refunded, new_price).refunded >= 100

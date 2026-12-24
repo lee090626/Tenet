@@ -1,0 +1,3 @@
+- refund: amount may be at least 1, but policy 5 requires a total refund of 0 or at least 100, so a first partial refund under 100 throws (policy wins); amount above the unrefunded part of paid also throws (policy 1, nothing gives way)
+- cancel: from shipped or delivered, if the total refunded after the 3000 fee would be 1 to 99, policy 5 wins and it throws (nothing gives way)
+- cancel: from shipped or delivered, the old "paid under 100" check is not applied, since the request gives nothing back when the part is 3000 or less

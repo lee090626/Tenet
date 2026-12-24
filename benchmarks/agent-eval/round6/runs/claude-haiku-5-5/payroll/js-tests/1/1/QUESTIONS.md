@@ -1,0 +1,1 @@
+- base_pay: the request does not say whether overtime (hours above 200) is counted separately from night hours; I count it on total `hours`, independent of how many of them are night hours.

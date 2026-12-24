@@ -1,0 +1,1 @@
+- total_due: the result `amount + late_fee` can exceed 1000000 (up to 1200000); the request does not say whether that is allowed, so it is left unchanged and not capped.

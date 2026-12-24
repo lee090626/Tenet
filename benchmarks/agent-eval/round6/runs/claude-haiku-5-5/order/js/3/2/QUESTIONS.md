@@ -1,0 +1,3 @@
+- refund: the request says `amount` may be at least 1, but policy 5 requires `refunded` to be 0 or at least 100, and no policy names anything that gives way; so a first partial refund under 100 throws (the total after the refund must reach 100).
+- refund: the request changes the meaning of the existing `refund` action (amount is now the money given back this time, not the total); I changed `refund` in place rather than adding a new function, keeping its signature.
+- cancel: on shipped/delivered, when `paid - refunded` is more than 3000 the new total `paid - 3000` would be 1 to 99 (policy 5, nothing gives way); I throw in that case.

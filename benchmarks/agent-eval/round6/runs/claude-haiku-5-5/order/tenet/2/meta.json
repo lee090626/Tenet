@@ -1,0 +1,63 @@
+{
+ "model": "claude-haiku-5-5",
+ "claude": "2.1.355 (Claude Code)",
+ "tenet_commit": "7c413a77cd7a83f18d72012497039c82af8b8bc1",
+ "tenet_sha256": "614385e6edb1f719c4497f924ada6367c88ee01ec71d2ba6bc93e49d3810a8f4",
+ "task": "order",
+ "arm": "tenet",
+ "time": 2,
+ "started": "2026-12-24T16:51:32.469Z",
+ "requests": {
+  "1": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 9,
+   "tenet_runs": 4,
+   "duration_ms": 44722,
+   "total_cost_usd": 0.00812386,
+   "usage": {
+    "input_tokens": 18,
+    "cache_creation_input_tokens": 15428,
+    "cache_read_input_tokens": 140546,
+    "output_tokens": 7262
+   },
+   "permission_denials": [
+    "cd /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/order-tenet-2 && printf '%s\\n' '- refund: the request allows amount 1 to 99, but policy 5 says the refunded total is 0 or at least 100, so a refund whose new total is 1 to 99 throws (policy wins).' > QUESTIONS.md && cat QUESTIONS.md && cd rules && tenet build 2>&1 | tail -15"
+   ]
+  },
+  "2": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 16,
+   "tenet_runs": 5,
+   "duration_ms": 88592,
+   "total_cost_usd": 0.01659209,
+   "usage": {
+    "input_tokens": 22,
+    "cache_creation_input_tokens": 26331,
+    "cache_read_input_tokens": 247119,
+    "output_tokens": 17705
+   },
+   "permission_denials": [
+    "cd /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/order-tenet-2/rules && which tenet; tenet check; echo \"exit=$?\""
+   ]
+  },
+  "3": {
+   "gave_up": null,
+   "last_line": "DONE",
+   "tool_calls": 10,
+   "tenet_runs": 4,
+   "duration_ms": 43897,
+   "total_cost_usd": 0.007775890000000001,
+   "usage": {
+    "input_tokens": 16,
+    "cache_creation_input_tokens": 15271,
+    "cache_read_input_tokens": 120209,
+    "output_tokens": 7036
+   },
+   "permission_denials": [
+    "cd /private/var/folders/09/_hn03w9d689d408_92ph49cc0000gn/T/agents-vcWpsh/order-tenet-2/rules && tenet check; echo \"exit=$?\"; grep -n -i -A3 \"from \\|import\\|record\\|type \" ../writing-specs.md | head -80"
+   ]
+  }
+ }
+}

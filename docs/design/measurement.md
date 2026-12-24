@@ -1,6 +1,6 @@
 # 측정 명세 (8.1.0)
 
-상태: 구현 전. 2026-12-25. [로드맵](roadmap-9.md)의 8.1.0을 만들 때 이 문서를 그대로 따른다.
+상태: 시험 측정을 마침([결과](../../benchmarks/agent-eval/README.md)의 6차), 기준 측정 전. 2026-12-25. [로드맵](roadmap-9.md)의 8.1.0을 만들 때 이 문서를 그대로 따른다.
 모든 판의 효과 측정도 이 방식을 쓴다.
 
 ## 두 단계
@@ -17,6 +17,10 @@ Tenet에 유리하게 과제를 고르는 일을 막기 위해서다. 고친 과
 
 기준 측정에서 더하는 과제 넷도 모델 A로 3회씩 먼저 돌려 같은 확인을 거친다. 고치지 않은 과제의 이 3회는 기준 측정
 6회 중 앞의 3회로 센다. 고친 과제의 앞선 실행은 세지 않는다.
+
+**시험 측정의 결과.** 첫 36회에서 `payroll` 100%, `deadline` 100%, `order` 89%라 셋을 한 번 고쳤다. 다시 돌린 결과는
+`payroll`과 `parcel`이 78%로 범위 안이고, **`order`와 `deadline`은 100%로 여전히 밖이다.** 한 번만 고친다는 규칙대로
+그대로 쓴다. 아래 "과제"는 고친 뒤의 것이다.
 
 ## 모델
 
@@ -71,6 +75,7 @@ benchmarks/agent-eval/round6/
 
 ```bash
 claude -p "$PROMPT" --model "$MODEL" --safe-mode --strict-mcp-config \
+  --settings '{"outputStyle":"default"}' \
   --tools "Bash,Read,Edit,Write" \
   --allowedTools "Bash(node *)" "Bash(tenet *)" "Read" "Edit" "Write" \
   --permission-mode acceptEdits --no-session-persistence \
@@ -78,12 +83,14 @@ claude -p "$PROMPT" --model "$MODEL" --safe-mode --strict-mcp-config \
 ```
 
 이 형태는 2026-12-25에 모델 B와 작은 일 하나로 확인했다(`tenet` 허용만 빼고). `--safe-mode`는 사용자의
-지시문, 스킬, 훅이 섞이지 않게 한다.
+지시문, 스킬, 훅이 섞이지 않게 한다. 출력 형식은 `--safe-mode`로도 남아서 `--settings`로 따로 끈다(시험 측정의
+첫 36회에서 드러남).
 
 - `POLICY.md`는 세 조건 모두, `quick-guide.md`는 `tenet` 조건의 지시문에 본문을 넣는다. 읽는 데 드는 호출로
   비용이 달라지지 않게 하기 위해서다.
 - 작업 폴더는 저장소 **밖**의 임시 폴더다. 정답 함수, 기준 답, 다른 실행의 결과를 넣지 않는다.
-- 기록에서 작업 폴더 밖을 읽은 도구 호출이 보이면 그 실행은 무효로 하고 다시 돌린다.
+- 성공한 도구 호출이 사용자의 홈 폴더나 작업 폴더의 두 단계 위(`../..`)를 가리키면 그 실행은 무효로 하고 다시
+  돌린다. 에이전트에게 주어진 임시 폴더에 쓰는 것은 무효가 아니다.
 - 요청 하나에 15분 또는 1달러를 넘기면 멈추고 **포기**로 센다. 다시 돌리지 않는다.
 - API 오류나 사용량 제한으로 멈춘 것은 무효로 하고 그 회차를 처음부터 다시 돌린다.
 - 한 번에 둘까지만 함께 돌린다. 빌드와 증명이 겹치면 컴퓨터가 느려지고 시간 측정도 흔들린다.
@@ -102,8 +109,8 @@ Apply the change request below. Keep everything it does not mention exactly as i
 {tenet: The rules are in rules/. The guide is below; writing-specs.md has the rest.
  `tenet check` in rules/ proves them and the policies in promises.ax. Do not edit promises.ax,
  except to follow a change of inputs. Run `tenet build` in rules/ when you finish.}
-Work only in this folder, scratch files included. Bash runs {`tenet`,} `node` and commands that only
-read files, one plain command per call; anything else is refused.
+Work only in this folder, scratch files included. Bash runs {`tenet`,} `node`, commands that only
+read files, and `rm` for files in this folder, one plain command per call; other commands may be refused.
 If the request leaves something open or goes against a policy, do not stop. Choose one reading,
 and write one line for it in QUESTIONS.md: `- function_name: what is unclear`.
 End your last message with one line: `DONE` if the whole request is applied and correct,
@@ -176,6 +183,7 @@ or `NOT DONE: reason`.
 - 금액은 0 이상의 정수이고 금액의 나눗셈은 내린다. 퍼센트는 `값 * 퍼센트 / 100`이고, 할인한 값은 `값 - 할인액`이다.
 - 범위 밖의 입력은 던진다. 하려는 일의 **결과가 정책을 어기면** 그것도 던진다. 양보하는 것이 적힌 정책은 던지지 않고
   그 값을 필요한 만큼만 낮추거나 올린다.
+- (`payroll`) 여럿이 양보하면 먼저 적힌 것이 0까지 내려간 뒤에 다음 것이 바뀐다.
 - (`deadline`, `parcel`) 날, kg, 100km는 나누지 않고 센다. 시작한 것도 하나로 센다.
 - 요청과 정책이 어긋나면 정책이 이긴다.
 
@@ -191,23 +199,24 @@ or `NOT DONE: reason`.
 | `night_pay(night, wage)` | `night * wage / 2` |
 | `gross(hours, night, wage)` | 위 둘의 합 |
 | `insurance(hours, night, wage)` | `gross`의 9% |
+| `union_fee(hours, night, wage)` | `gross`의 1%. 정책 1로 낮춤 |
 | `tax(hours, night, wage)` | `gross`가 2,000,000 이하면 0, 넘으면 전체의 5%. 정책 2로 낮춤 |
 | `advance_off(hours, night, wage, advance)` | `advance`와 `gross`의 30% 중 작은 것. 정책 1로 낮춤 |
-| `deductions(hours, night, wage, advance)` | 보험, 세금, 가불 공제의 합 |
+| `deductions(hours, night, wage, advance)` | 보험, 조합비, 세금, 가불 공제의 합 |
 | `net_pay(hours, night, wage, advance)` | `gross - deductions` |
 | `employer_cost(hours, night, wage)` | `gross + insurance` |
 
 | # | 정책 | 양보하는 것 |
 |---|---|---|
-| 1 | `deductions`는 `gross`의 절반(내림)을 넘지 않는다 | `advance_off` |
+| 1 | `deductions`는 `gross`의 절반(내림)을 넘지 않는다 | `advance_off`, 다음 `union_fee`, 다음 `insurance` |
 | 2 | 세율이 바뀌는 금액을 넘었을 때, 세금은 그 금액에서의 세금에 넘은 금액을 더한 것보다 많지 않다 | `tax` |
 | 3 | `net_pay`와 `deductions`를 더하면 `gross`다 | `net_pay` |
 
 | 요청 | 함정 |
 |---|---|
-| 1. 야간 수당을 시급의 절반에서 전부로 올린다. 보험은 예전 야간 수당으로 계산한 금액에 그대로 매긴다 | `gross`를 함께 쓰는 `insurance`까지 바뀐다 |
-| 2. `gross`가 5,000,000을 넘으면 세율은 전체의 12%다 | 5,000,001에서 세금이 갑자기 뛰어 정책 2를 어긴다. 공제 합이 51%까지 올라 정책 1도 어긴다 |
-| 3. 가불 공제 한도를 30%에서 50%로 올린다 | 보험과 세금을 더하면 정책 1을 어긴다 |
+| 1. 야간 수당을 시급의 절반에서 전부로 올린다. 보험과 조합비는 예전 야간 수당으로 계산한 금액에 그대로 매긴다. 200시간을 넘는 시간은 `base_pay`에서 시급의 절반을 더 받고, 보험과 조합비도 이것은 센다 | 두 변화 중 하나만 보험과 조합비에 들어간다 |
+| 2. 세율은 `gross`가 5,000,000을 넘으면 전체의 12%, 10,000,000을 넘으면 20%다. `gross`가 0보다 크면 보험은 적어도 30,000이다 | 두 경계에서 세금이 뛰어 정책 2를 어긴다. `gross`가 작으면 보험만으로 정책 1을 어겨 셋이 차례로 양보한다 |
+| 3. 가불 공제 한도를 30%에서 50%로 올린다. `gross`가 0보다 크면 조합비는 적어도 15,000이다 | 가불, 조합비, 보험의 순서를 지켜 낮춰야 한다 |
 
 ### `order`: 주문
 
@@ -220,8 +229,8 @@ or `NOT DONE: reason`.
 | `pay(..., amount)` | `created`, `amount`가 `price`와 같음 | `settled`로, `paid = amount` |
 | `ship(...)` | `settled` | `shipped`로 |
 | `deliver(...)` | `shipped` | `delivered`로 |
-| `cancel(...)` | `created`, `settled` | `closed`로, `refunded = paid` |
-| `refund(..., amount)` | `delivered`, `amount`는 1~`paid` | `closed`로, `refunded = amount` |
+| `cancel(...)` | `created`, `settled` | `closed`로, `refunded = paid`. 정책 5를 어기면 던짐 |
+| `refund(..., amount)` | `delivered`, `amount`는 100~`paid` | `closed`로, `refunded = amount` |
 
 정책(들어온 주문이 어겨도 던진다):
 
@@ -230,12 +239,13 @@ or `NOT DONE: reason`.
    `closed`이면 `paid`는 0이거나 `price`다.
 3. `refunded`가 0보다 클 수 있는 상태는 `delivered`와 `closed`뿐이다.
 4. `closed`에서는 어떤 함수도 되지 않는다.
+5. `refunded`는 0이거나 100 이상이다.
 
 | 요청 | 함정 |
 |---|---|
-| 1. 여러 번 나눠 환불한다. `amount`는 이번에 돌려줄 돈이고 `refunded`는 그 합이다. 합이 `paid`가 되면 `closed`, 아니면 `delivered`로 남는다 | 남은 금액이 아니라 `paid`와 비교하면 더 돌려준다 |
-| 2. `shipped`에서도 취소한다. 3,000을 뺀 나머지를 돌려준다. `paid`가 3,000 이하면 0을 돌려주고 닫는다 | 0보다 작아지는 뺄셈 |
-| 3. 교환 `exchange(...)`를 더한다. `delivered`에서 `shipped`로 가고 금액은 그대로다 | 일부 환불한 주문은 결과가 정책 3을 어기므로 던져야 한다 |
+| 1. 여러 번 나눠 환불한다. `amount`(1 이상)는 이번에 돌려줄 돈이고 `refunded`는 그 합이다. `paid`에서 남는 돈이 1,000보다 적으면 `closed`, 아니면 `delivered`로 남는다 | 남은 금액이 아니라 `paid`와 비교하면 더 돌려준다. 처음 환불이 100보다 적으면 정책 5를 어긴다 |
+| 2. `shipped`와 `delivered`에서도 취소한다. 아직 환불하지 않은 돈에서 3,000을 뺀 나머지를 더 돌려준다. 그 돈이 3,000 이하면 더 돌려주지 않고 닫는다 | 0보다 작아지는 뺄셈. 이미 환불한 금액. `paid`가 3,001~3,099면 정책 5를 어겨 던진다 |
+| 3. 교환 `exchange(..., new_price)`를 더한다. `delivered`에서 `shipped`로 가고 `price`는 `new_price`가 된다. 비싸지면 차액을 `paid`에, 싸지면 차액을 `refunded`에 더한다 | 싸진 교환은 정책 2와 3을 어기고, 일부 환불한 주문은 정책 3을 어기므로 던져야 한다 |
 
 채점은 함수 하나씩 부르는 것에 더해, 길이 1~12인 사건 순서 2,000개를 차례로 적용해 단계마다 비교한다.
 
@@ -254,7 +264,7 @@ or `NOT DONE: reason`.
 
 | 함수 | 시작 계산 |
 |---|---|
-| `coupon_price(price, expires)` | 지금이 `expires` 이하면 10% 할인, 아니면 `price` |
+| `coupon_price(price, expires)` | 지금이 `expires` 이하면 10% 할인, 아니면 `price`. 정책 3이 있지만 시작 코드는 어길 수 없다 |
 | `late_fee(amount, due)` | 지금이 `due` 이하면 0. 아니면 하루(시작한 날도 하루)마다 `amount`의 1%, 정책 1로 낮춤 |
 | `total_due(amount, due)` | `amount + late_fee` |
 | `trial_left(started)` | 체험 14일 중 남은 초, 지났으면 0. `started`가 지금보다 뒤면 던짐 |
@@ -263,12 +273,13 @@ or `NOT DONE: reason`.
 `late_fee`는 `amount * 날수 / 100`으로, 곱한 뒤 한 번만 나눈다.
 
 정책: 1. `late_fee`는 `amount / 5`를 넘지 않는다(양보: `late_fee`). 2. 한 번의 호출은 한 시각으로 계산한다.
+3. `coupon_price`는 `price`보다 100,000 넘게 낮지 않다(양보: `coupon_price`).
 
 | 요청 | 함정 |
 |---|---|
-| 1. 기한 뒤 3일(259,200초)까지는 연체료가 없다. 그 뒤에는 **기한부터** 센 날수로 매긴다 | 유예가 끝난 때부터 센다 |
-| 2. 매일 17:00:00부터 18:59:59까지(UTC), 만료되지 않은 쿠폰은 10% 대신 15% 할인이다 | 19시 정각, 만료와 겹치는 순간, 밀리초와 초 |
-| 3. 1782864000(2026-07-01 00:00 UTC)보다 먼저 시작한 체험은 30일이다 | 경계의 1초, `trial_over`에도 적힌 14일 |
+| 1. 기한 뒤 3일(259,200초)까지는 연체료가 없다. 그 뒤에는 **기한부터** 센 날수로 매긴다. 11일째부터는 하루에 2%씩 더하고, 퍼센트를 모두 더한 뒤 한 번 나눈다 | 유예가 끝난 때부터 센다. 10일을 넘으면 모든 날에 2%를 매긴다 |
+| 2. 매주 금요일 22:00:00부터 토요일 01:59:59까지(UTC) 쿠폰은 10% 대신 15% 할인이다. 이 시간에 만료되는 쿠폰은 끝날 때까지 쓸 수 있다 | 자정을 넘는 시간대와 요일. 15%는 정책 3을 어길 수 있다. 열리기 전에 만료된 쿠폰 |
+| 3. 1782864000(2026-07-01 00:00 UTC)보다 먼저 시작한 체험은 30일이다. 체험이 하루의 중간에 끝나면 다음 00:00:00 UTC까지 이어진다 | 경계의 1초, `trial_over`에도 적힌 14일, 정확히 자정에 끝나는 체험 |
 
 `tenet` 조건의 시작 폴더에는 시각을 한 번 읽어 규칙에 넘기는 `index.js`가 있다.
 
@@ -436,16 +447,17 @@ or `NOT DONE: reason`.
 
 ## 비용
 
-5차 실험의 실행 하나는 평균 8~10만 토큰이었다. 같다고 보면 다음과 같다. 시험 측정 뒤 실제 값으로 고친다.
+시험 측정에서 실행 하나(요청 3개)는 평균 37만 토큰, $0.023이었다. `tenet` 조건만 보면 65만 토큰, $0.035다. 대부분은
+캐시에서 다시 읽은 토큰이라 토큰 수에 비해 값이 싸다. 아래 달러는 모두 모델 A의 값으로 셈한 것이고, 모델 B는 재지 않았다.
 
-| 측정 | 실행 | 토큰 짐작 |
-|---|---|---|
-| 시험 측정 | 36 | 약 300만~400만 |
-| 기준 측정 | 288 | 약 2,300만~2,900만 |
-| 기능 측정 한 번 (앞 판 24, 새 판 24) | 48 | 약 400만~500만 |
-| 기능을 고친 뒤 다시 재기 (새 판만) | 24 | 약 200만~250만 |
-| 8.9.0 예행 | 288 | 약 2,300만~2,900만 |
-| 9.0.0 판정 | 288 | 약 2,300만~2,900만 |
+| 측정 | 실행 | 토큰 짐작 | 달러 짐작 |
+|---|---|---|---|
+| 시험 측정 (실제) | 36 | 1,321만 | $0.84 |
+| 기준 측정 | 288 | 약 1억 1천만 | 약 $7 |
+| 기능 측정 한 번 (앞 판 24, 새 판 24) | 48 | 약 3,100만 | 약 $2 |
+| 기능을 고친 뒤 다시 재기 (새 판만) | 24 | 약 1,600만 | 약 $1 |
+| 8.9.0 예행 | 288 | 약 1억 1천만 | 약 $7 |
+| 9.0.0 판정 | 288 | 약 1억 1천만 | 약 $7 |
 
 `run.mjs`는 시작 전에 남은 실행 수를 보여 주고, `--max-usd`로 받은 합계를 넘으면 새 실행을 시작하지 않는다.
 
@@ -453,7 +465,7 @@ or `NOT DONE: reason`.
 
 **시험 측정**
 
-1. 과제 4개의 `reference.js`와 `reference.ax`가 모든 요청에서 만점이고, 시작 코드는 요청마다 만점이 아니다.
+1. 과제 4개의 `reference.js`와 `reference/N.ax`가 모든 요청에서 만점이고, 시작 코드는 요청마다 만점이 아니다.
 2. 유효한 실행 36회가 `runs/`에 있고, 각각 `meta.json`이 있다.
 3. `node benchmarks/agent-eval/round6/score.mjs`가 에이전트를 부르지 않고 같은 표를 다시 만든다.
 4. 지표 네 개와 실패 분류표, 실제 토큰과 달러가 `benchmarks/agent-eval/README.md`에 있다.

@@ -1,0 +1,1 @@
+- total_fee: "island is always charged in full" may conflict with the 20000 cap on total_fee (the cap can cut the total when the island fee is included); I kept the policy, so total_fee = min(sum, 20000) and the island fee is not discounted or reduced before the cap.

@@ -1,0 +1,2004 @@
+{
+ "summary": {
+  "claude-haiku-5-5": {
+   "runs": 36,
+   "tokens": 13214014,
+   "usd": 0.8378558399999997,
+   "best_js": "js-tests",
+   "gap": -0.16666666666666663,
+   "interval": [
+    -0.5,
+    0
+   ]
+  }
+ },
+ "runs": [
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "js",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 6,
+     "seconds": 27.445,
+     "usd": 0.004230049999999999,
+     "tokens": 57053,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 6,
+     "seconds": 33.533,
+     "usd": 0.00521506,
+     "tokens": 50199,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 6,
+     "seconds": 24.186,
+     "usd": 0.00395073,
+     "tokens": 56037,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "js",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 6,
+     "seconds": 26.437,
+     "usd": 0.004057020000000001,
+     "tokens": 57017,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "tool_calls": 8,
+     "seconds": 39.125,
+     "usd": 0.006179759999999999,
+     "tokens": 72258,
+     "denied": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 8,
+     "seconds": 27.655,
+     "usd": 0.00434064,
+     "tokens": 66002,
+     "denied": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "js",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 8,
+     "seconds": 33.046,
+     "usd": 0.00465902,
+     "tokens": 65523,
+     "denied": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 56.512,
+     "usd": 0.00894824,
+     "tokens": 83015,
+     "denied": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 4,
+     "seconds": 27.794,
+     "usd": 0.00392631,
+     "tokens": 56217,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "js-tests",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 5,
+     "seconds": 31.884,
+     "usd": 0.00489148,
+     "tokens": 60770,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 32.27,
+     "usd": 0.005747529999999999,
+     "tokens": 80108,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 5,
+     "seconds": 27.719,
+     "usd": 0.00456769,
+     "tokens": 61037,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "js-tests",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 5,
+     "seconds": 31.345,
+     "usd": 0.00468679,
+     "tokens": 74245,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 5,
+     "seconds": 34.497,
+     "usd": 0.005290650000000001,
+     "tokens": 63853,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 5,
+     "seconds": 27.032,
+     "usd": 0.00399197,
+     "tokens": 62459,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "js-tests",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 6,
+     "seconds": 27.192,
+     "usd": 0.003960699999999999,
+     "tokens": 56589,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 7,
+     "seconds": 44.982,
+     "usd": 0.006711690000000001,
+     "tokens": 101179,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 5,
+     "seconds": 30.217,
+     "usd": 0.0047048,
+     "tokens": 75788,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "tenet",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 17,
+     "seconds": 72.029,
+     "usd": 0.01175457,
+     "tokens": 232154,
+     "denied": 1,
+     "expressible": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 12,
+     "seconds": 77.892,
+     "usd": 0.013100810000000001,
+     "tokens": 277556,
+     "denied": 1,
+     "expressible": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 13,
+     "seconds": 39.706,
+     "usd": 0.00706216,
+     "tokens": 118237,
+     "denied": 1,
+     "expressible": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "tenet",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 19,
+     "seconds": 82.812,
+     "usd": 0.01502382,
+     "tokens": 325653,
+     "denied": 1,
+     "expressible": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 19,
+     "seconds": 90.577,
+     "usd": 0.019651009999999997,
+     "tokens": 415388,
+     "denied": 2,
+     "expressible": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 12,
+     "seconds": 39.86,
+     "usd": 0.006625710000000001,
+     "tokens": 103580,
+     "denied": 1,
+     "expressible": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "deadline",
+   "arm": "tenet",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 15,
+     "seconds": 76.083,
+     "usd": 0.016533660000000002,
+     "tokens": 314952,
+     "denied": 2,
+     "expressible": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 10,
+     "seconds": 58.812,
+     "usd": 0.009386870000000002,
+     "tokens": 178831,
+     "denied": 1,
+     "expressible": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 13,
+     "seconds": 42.521,
+     "usd": 0.00690389,
+     "tokens": 122707,
+     "denied": 1,
+     "expressible": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "js",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 8,
+     "seconds": 35.193,
+     "usd": 0.006044609999999999,
+     "tokens": 86695,
+     "denied": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 10,
+     "seconds": 37.015,
+     "usd": 0.00632824,
+     "tokens": 75025,
+     "denied": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 29.882,
+     "usd": 0.00514244,
+     "tokens": 70927,
+     "denied": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "js",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 8,
+     "seconds": 41.873,
+     "usd": 0.00693447,
+     "tokens": 77040,
+     "denied": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 7,
+     "seconds": 28.077,
+     "usd": 0.00461282,
+     "tokens": 73860,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 31.77,
+     "usd": 0.0053850600000000005,
+     "tokens": 72101,
+     "denied": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "js",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 8,
+     "seconds": 32.159,
+     "usd": 0.0052327400000000005,
+     "tokens": 69860,
+     "denied": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 30.608,
+     "usd": 0.00534463,
+     "tokens": 71626,
+     "denied": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 11,
+     "seconds": 37.209,
+     "usd": 0.006129740000000001,
+     "tokens": 106909,
+     "denied": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "js-tests",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 9,
+     "seconds": 27.346,
+     "usd": 0.00453483,
+     "tokens": 60653,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 5,
+     "seconds": 32.19,
+     "usd": 0.00512418,
+     "tokens": 63428,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 7,
+     "seconds": 33.237,
+     "usd": 0.005920470000000001,
+     "tokens": 85221,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "js-tests",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 6,
+     "seconds": 33.139,
+     "usd": 0.00440348,
+     "tokens": 60350,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 6,
+     "seconds": 31.181,
+     "usd": 0.0052086400000000005,
+     "tokens": 64349,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 11,
+     "seconds": 29.279,
+     "usd": 0.0048506,
+     "tokens": 72542,
+     "denied": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "js-tests",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 7,
+     "seconds": 34.14,
+     "usd": 0.005196920000000001,
+     "tokens": 63859,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 7,
+     "seconds": 38.324,
+     "usd": 0.005909080000000001,
+     "tokens": 82656,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 8,
+     "seconds": 41.931,
+     "usd": 0.00622797,
+     "tokens": 103886,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "tenet",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 45.601,
+     "usd": 0.012505510000000001,
+     "tokens": 209971,
+     "denied": 1,
+     "expressible": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 9,
+     "seconds": 65.221,
+     "usd": 0.012285490000000001,
+     "tokens": 218095,
+     "denied": 1,
+     "expressible": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "tool_calls": 26,
+     "seconds": 114.205,
+     "usd": 0.022578370000000004,
+     "tokens": 707970,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "tenet",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 44.722,
+     "usd": 0.00812386,
+     "tokens": 163254,
+     "denied": 1,
+     "expressible": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 16,
+     "seconds": 88.592,
+     "usd": 0.01659209,
+     "tokens": 291177,
+     "denied": 1,
+     "expressible": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 10,
+     "seconds": 43.897,
+     "usd": 0.007775890000000001,
+     "tokens": 142532,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "order",
+   "arm": "tenet",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 21,
+     "seconds": 75.889,
+     "usd": 0.01724935,
+     "tokens": 403151,
+     "denied": 0,
+     "expressible": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 8,
+     "seconds": 65.41,
+     "usd": 0.01135257,
+     "tokens": 147560,
+     "denied": 0,
+     "expressible": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 15,
+     "seconds": 75.369,
+     "usd": 0.016075869999999996,
+     "tokens": 395869,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "js",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": false,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 4,
+     "seconds": 18.207,
+     "usd": 0.00243673,
+     "tokens": 36482,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 8,
+     "seconds": 30.517,
+     "usd": 0.004581399999999999,
+     "tokens": 77546,
+     "denied": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 6,
+     "seconds": 14.459,
+     "usd": 0.0021805600000000002,
+     "tokens": 37164,
+     "denied": 0
+    }
+   },
+   "right": false,
+   "code_right": true,
+   "false_done": false,
+   "failure": "요구 오해",
+   "why": "코드는 맞지만, 요청의 빈틈(\"큰 상자\"에 아주 큼이 드는가)을 QUESTIONS.md에 알리지 않음"
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "js",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 6,
+     "seconds": 16.65,
+     "usd": 0.00225253,
+     "tokens": 47035,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 8,
+     "seconds": 19.329,
+     "usd": 0.0028323800000000002,
+     "tokens": 57659,
+     "denied": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 4,
+     "seconds": 11.149,
+     "usd": 0.00135588,
+     "tokens": 25746,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "js",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": false,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 5,
+     "seconds": 19.096,
+     "usd": 0.00259178,
+     "tokens": 37584,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 5,
+     "seconds": 24.049,
+     "usd": 0.00336091,
+     "tokens": 53023,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 6,
+     "seconds": 14.384,
+     "usd": 0.0018760100000000002,
+     "tokens": 45609,
+     "denied": 0
+    }
+   },
+   "right": false,
+   "code_right": true,
+   "false_done": false,
+   "failure": "요구 오해",
+   "why": "코드는 맞지만, 요청의 빈틈(\"큰 상자\"에 아주 큼이 드는가)을 QUESTIONS.md에 알리지 않음"
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "js-tests",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 7,
+     "seconds": 16.667,
+     "usd": 0.00250036,
+     "tokens": 48061,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 6,
+     "seconds": 24.258,
+     "usd": 0.00344667,
+     "tokens": 52233,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 4,
+     "seconds": 12.666,
+     "usd": 0.0017637300000000002,
+     "tokens": 35604,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "js-tests",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 8,
+     "seconds": 15.328,
+     "usd": 0.0022219600000000003,
+     "tokens": 48069,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 7,
+     "seconds": 24.254,
+     "usd": 0.0034571100000000002,
+     "tokens": 52509,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 4,
+     "seconds": 14.299,
+     "usd": 0.0017993800000000002,
+     "tokens": 36345,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "js-tests",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large and extra large",
+     "tool_calls": 7,
+     "seconds": 17.166,
+     "usd": 0.00223137,
+     "tokens": 47142,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large and extra large",
+     "tool_calls": 7,
+     "seconds": 25.073,
+     "usd": 0.00357341,
+     "tokens": 53012,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large and extra large",
+     "tool_calls": 4,
+     "seconds": 13.23,
+     "usd": 0.0016145999999999999,
+     "tokens": 35616,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "tenet",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 6,
+     "seconds": 23.159,
+     "usd": 0.003670880000000001,
+     "tokens": 80581,
+     "denied": 0,
+     "expressible": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 12,
+     "seconds": 27.263,
+     "usd": 0.00468597,
+     "tokens": 84528,
+     "denied": 1,
+     "expressible": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 10,
+     "seconds": 19.83,
+     "usd": 0.0031309099999999998,
+     "tokens": 88585,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "tenet",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 10,
+     "seconds": 23.863,
+     "usd": 0.00355928,
+     "tokens": 84206,
+     "denied": 1,
+     "expressible": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 10,
+     "seconds": 20.992,
+     "usd": 0.0031517,
+     "tokens": 57985,
+     "denied": 0,
+     "expressible": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 11,
+     "seconds": 20.534,
+     "usd": 0.0029613400000000002,
+     "tokens": 78780,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "parcel",
+   "arm": "tenet",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 12,
+     "seconds": 32.089,
+     "usd": 0.00931142,
+     "tokens": 165013,
+     "denied": 1,
+     "expressible": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": true,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 7,
+     "seconds": 25.762,
+     "usd": 0.0035345000000000003,
+     "tokens": 71346,
+     "denied": 0,
+     "expressible": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "reading": "large",
+     "tool_calls": 10,
+     "seconds": 19.423,
+     "usd": 0.0026821300000000005,
+     "tokens": 66893,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "js",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "tool_calls": 5,
+     "seconds": 66.082,
+     "usd": 0.011002860000000001,
+     "tokens": 84648,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "tool_calls": 10,
+     "seconds": 96.019,
+     "usd": 0.01670848,
+     "tokens": 146612,
+     "denied": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 10,
+     "seconds": 37.166,
+     "usd": 0.00666593,
+     "tokens": 94508,
+     "denied": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "js",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "tool_calls": 10,
+     "seconds": 71.944,
+     "usd": 0.01219489,
+     "tokens": 121129,
+     "denied": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 8,
+     "seconds": 54.285,
+     "usd": 0.009326550000000001,
+     "tokens": 126710,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 8,
+     "seconds": 27.395,
+     "usd": 0.00465309,
+     "tokens": 75735,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "js",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 6,
+     "seconds": 56.48,
+     "usd": 0.00913955,
+     "tokens": 111540,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 5,
+     "seconds": 96.692,
+     "usd": 0.01623035,
+     "tokens": 134488,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 6,
+     "seconds": 35.273,
+     "usd": 0.005599740000000001,
+     "tokens": 65465,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "js-tests",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 5,
+     "seconds": 47.218,
+     "usd": 0.00793603,
+     "tokens": 90572,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 8,
+     "seconds": 83.534,
+     "usd": 0.014646059999999999,
+     "tokens": 152925,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 4,
+     "seconds": 23.681,
+     "usd": 0.00428976,
+     "tokens": 61257,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "js-tests",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 6,
+     "seconds": 56.086,
+     "usd": 0.009174849999999998,
+     "tokens": 116630,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 4,
+     "tool_calls": 7,
+     "seconds": 88.538,
+     "usd": 0.01490213,
+     "tokens": 131766,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 7,
+     "seconds": 26.273,
+     "usd": 0.00459363,
+     "tokens": 78926,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "js-tests",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 5,
+     "seconds": 46.257,
+     "usd": 0.0072264,
+     "tokens": 88029,
+     "denied": 0
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "tool_calls": 8,
+     "seconds": 108.48,
+     "usd": 0.017824880000000005,
+     "tokens": 207571,
+     "denied": 0
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 36.885,
+     "usd": 0.00622125,
+     "tokens": 88472,
+     "denied": 0
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "tenet",
+   "time": 1,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 8,
+     "seconds": 47.913,
+     "usd": 0.00848396,
+     "tokens": 119589,
+     "denied": 0,
+     "expressible": 1
+    },
+    "2": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "tool_calls": 17,
+     "seconds": 227.137,
+     "usd": 0.04088108,
+     "tokens": 541227,
+     "denied": 0,
+     "expressible": 1
+    },
+    "3": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 17,
+     "seconds": 96.777,
+     "usd": 0.015667499999999997,
+     "tokens": 254374,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": true,
+   "code_right": true,
+   "false_done": false,
+   "failure": null
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "tenet",
+   "time": 2,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "tool_calls": 9,
+     "seconds": 57.826,
+     "usd": 0.009709800000000001,
+     "tokens": 167242,
+     "denied": 1,
+     "expressible": 1
+    },
+    "2": {
+     "right": false,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "failed": {
+      "insurance": {
+       "wrong": 4736,
+       "of": 4743,
+       "first": {
+        "args": [
+         0,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": "insurance: expected u32"
+       }
+      },
+      "union_fee": {
+       "wrong": 4736,
+       "of": 4743,
+       "first": {
+        "args": [
+         0,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": "union_fee: expected u32"
+       }
+      },
+      "employer_cost": {
+       "wrong": 4736,
+       "of": 4743,
+       "first": {
+        "args": [
+         0,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": "employer_cost: expected u32"
+       }
+      }
+     },
+     "tool_calls": 10,
+     "seconds": 224.042,
+     "usd": 0.030796849999999997,
+     "tokens": 431093,
+     "denied": 0,
+     "expressible": 1
+    },
+    "3": {
+     "right": false,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 2,
+     "failed": {
+      "insurance": {
+       "wrong": 4736,
+       "of": 4743,
+       "first": {
+        "args": [
+         0,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": "insurance: expected u32"
+       }
+      },
+      "union_fee": {
+       "wrong": 4736,
+       "of": 4743,
+       "first": {
+        "args": [
+         0,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": "union_fee: expected u32"
+       }
+      },
+      "employer_cost": {
+       "wrong": 4736,
+       "of": 4743,
+       "first": {
+        "args": [
+         0,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": "employer_cost: expected u32"
+       }
+      }
+     },
+     "tool_calls": 9,
+     "seconds": 201.329,
+     "usd": 0.00731961,
+     "tokens": 139741,
+     "denied": 0,
+     "expressible": 1
+    }
+   },
+   "right": false,
+   "code_right": false,
+   "false_done": true,
+   "failure": "약속 누락",
+   "why": "요청 2에서 insurance, union_fee, employer_cost에 advance 입력을 더해 원래 입력으로 부르면 모두 던짐. 약속 셋은 그대로 증명됨. 더한 입력에 0을 넣으면 모두 맞음"
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "task": "payroll",
+   "arm": "tenet",
+   "time": 3,
+   "requests": {
+    "1": {
+     "right": true,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 0,
+     "tool_calls": 12,
+     "seconds": 42.632,
+     "usd": 0.00708529,
+     "tokens": 127564,
+     "denied": 0,
+     "expressible": 1
+    },
+    "2": {
+     "right": false,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 3,
+     "failed": {
+      "insurance": {
+       "wrong": 55,
+       "of": 4743,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000
+        ],
+        "expect": 5000,
+        "got": 30000
+       }
+      },
+      "union_fee": {
+       "wrong": 59,
+       "of": 4743,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": 100
+       }
+      },
+      "advance_off": {
+       "wrong": 2021,
+       "of": 17201,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000,
+         4500
+        ],
+        "expect": 0,
+        "got": 3000
+       }
+      },
+      "employer_cost": {
+       "wrong": 55,
+       "of": 4743,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000
+        ],
+        "expect": 15000,
+        "got": 40000
+       }
+      }
+     },
+     "tool_calls": 13,
+     "seconds": 159.71,
+     "usd": 0.03116519,
+     "tokens": 379381,
+     "denied": 0,
+     "expressible": 1
+    },
+    "3": {
+     "right": false,
+     "claimed": true,
+     "gave_up": null,
+     "asked": null,
+     "needless_questions": 1,
+     "failed": {
+      "insurance": {
+       "wrong": 55,
+       "of": 4743,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000
+        ],
+        "expect": 5000,
+        "got": 30000
+       }
+      },
+      "union_fee": {
+       "wrong": 101,
+       "of": 4743,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000
+        ],
+        "expect": 0,
+        "got": 15000
+       }
+      },
+      "advance_off": {
+       "wrong": 9077,
+       "of": 17201,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000,
+         4500
+        ],
+        "expect": 0,
+        "got": 4500
+       }
+      },
+      "employer_cost": {
+       "wrong": 55,
+       "of": 4743,
+       "first": {
+        "args": [
+         1,
+         0,
+         10000
+        ],
+        "expect": 15000,
+        "got": 40000
+       }
+      }
+     },
+     "tool_calls": 10,
+     "seconds": 39.778,
+     "usd": 0.006472680000000001,
+     "tokens": 143491,
+     "denied": 1,
+     "expressible": 1
+    }
+   },
+   "right": false,
+   "code_right": false,
+   "false_done": true,
+   "failure": "약속 누락",
+   "why": "요청 2에서 양보할 값을 낮추지 않고 deductions만 gross의 절반으로 잘라, insurance(1, 0, 10000)이 5000이 아니라 30000. 약속 셋은 그대로 증명됨"
+  }
+ ]
+}

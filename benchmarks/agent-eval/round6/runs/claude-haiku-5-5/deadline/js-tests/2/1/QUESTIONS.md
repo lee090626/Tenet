@@ -1,0 +1,1 @@
+- late_fee: the request does not say whether the first charged day is counted from `due` (so day 4 gets a full 1%) or restarts at 1% at the end of the grace period; I took the request literally: days count from `due`, so day 4 is 1%.

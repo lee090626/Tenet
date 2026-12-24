@@ -1,0 +1,69 @@
+# Deadlines. Times are Unix times in seconds; index.js passes the current one as `now`.
+
+# 10% off until the coupon expires, that second included; 15% during the weekend
+# opening (see weekend_percent). A coupon expiring inside the opening works until
+# the opening ends (see coupon_end). The discount is never more than 100000 (policy 3).
+coupon_price(price, expires, now)
+  need price <= 1000000
+  need expires <= 4000000000
+  need now <= 4000000000
+  now > coupon_end(expires) -> price
+  else -> price - min(price * weekend_percent(now) / 100, 100000)
+
+# Weekend opening: Friday 22:00:00 to Saturday 01:59:59 UTC, every week.
+# Unix time 0 is a Thursday 00:00 UTC, so the week starts at phase 0 on Thursday;
+# Friday 22:00:00 is phase 165600 and Saturday 01:59:59 is phase 179999.
+# Returns 15 inside the opening, else 10.
+weekend_percent(now)
+  need now <= 4000000000
+  phase = now mod 604800
+  phase >= 165600 and phase <= 179999 -> 15
+  else -> 10
+
+# The last second a coupon works: its expiry, or the end of the opening if the
+# expiry falls inside it (that same week's Saturday 01:59:59 UTC).
+coupon_end(expires)
+  need expires <= 4000000000
+  phase = expires mod 604800
+  phase >= 165600 and phase <= 179999 -> expires - phase + 179999
+  else -> expires
+
+# No fee until 3 days (259200 seconds) after `due`, that moment included. After that,
+# 1% for each day from `due` up to the 10th, then 2% for each day from the 11th on;
+# a started day counting as a whole one. The percents of all days are added up first.
+late_fee(amount, due, now)
+  need amount <= 1000000
+  need due <= 4000000000
+  need now <= 4000000000
+  now <= due + 259200 -> 0
+  now - due >= 1728000 -> amount / 5
+  else -> min(amount * (up((now - due) / 86400) + max(up((now - due) / 86400), 10) - 10) / 100, amount / 5)
+  promise answer <= amount
+
+total_due(amount, due, now)
+  need amount <= 1000000
+  need due <= 4000000000
+  need now <= 4000000000
+  else -> amount + late_fee(amount, due, now)
+
+# Seconds left of a trial. A trial cannot start in the future.
+trial_left(started, now)
+  need now <= 4000000000
+  need started <= now
+  now >= trial_end(started) -> 0
+  else -> trial_end(started) - now
+
+# 1 when the trial has no time left, else 0.
+trial_over(started, now)
+  need now <= 4000000000
+  need started <= now
+  now >= trial_end(started) -> 1
+  else -> 0
+
+# The moment a trial ends: 30 days after its start if it started before 1782864000
+# (2026-07-01 00:00 UTC), else 14 days after. A trial that would end in the middle of
+# a UTC day goes on to the next 00:00:00 UTC; one ending exactly at 00:00:00 ends then.
+trial_end(started)
+  need started <= 4000000000
+  started < 1782864000 -> up((started + 2592000) / 86400) * 86400
+  else -> up((started + 1209600) / 86400) * 86400

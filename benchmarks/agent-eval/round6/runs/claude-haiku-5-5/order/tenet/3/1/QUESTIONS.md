@@ -1,0 +1,1 @@
+- refund: the request says amount is at least 1, but policy 5 says refunded is 0 or at least 100, so a first refund under 100 would leave refunded between 1 and 99. Chose to throw for that case (policy wins), so the first refund must be at least 100; later refunds may be any amount of at least 1.

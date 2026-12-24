@@ -1,0 +1,1 @@
+- employer_cost: its text is unchanged (gross + insurance), so it now follows the new gross and the new insurance; I read "keeps answering exactly as before" as not applying to values that depend on the changed night pay and insurance.

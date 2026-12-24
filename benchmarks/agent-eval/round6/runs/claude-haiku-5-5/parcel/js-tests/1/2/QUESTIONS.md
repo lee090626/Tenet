@@ -1,0 +1,2 @@
+- total_fee: "always charged in full" for the island fee conflicts with the 20000 cap; read as the cap reducing the non-island part only (the total stays min(sum, 20000), so the island fee is never trimmed before the rest is)
+- total_fee: "large boxes" read as size 2 (large, the third of 0 to 3); the 5% off is applied to weight_fee inside total_fee only, as floor(weight_fee * 5 / 100) subtracted from it, and weight_fee itself is unchanged
