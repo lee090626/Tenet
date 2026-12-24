@@ -151,7 +151,7 @@ jobs:
       # Lean is deterministic: a file it accepted once with this toolchain is
       # accepted again. Files accepted on main are remembered by the hash of
       # their text and Lean's version, so an unchanged proof (split-bill's
-      # `leftover` takes 2.5-4.5 min) is not checked again. Only main saves.
+      # `leftover` takes about a minute) is not checked again. Only main saves.
       - name: Restore accepted Lean proofs
         uses: actions/cache/restore@v4
         with:
@@ -166,14 +166,15 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           real="$HOME/.elan/bin/lean"
-          if [ "$#" -eq 1 ] && [ -f "$1" ]; then
-            key=$({ "$real" --version; cat "$1"; } | sha256sum | cut -d' ' -f1)
+          file="${!#}"
+          if [ -f "$file" ]; then
+            key=$({ "$real" --version; cat "$file"; } | sha256sum | cut -d' ' -f1)
             mark="$HOME/.cache/lean-accepted/$key"
             if [ -e "$mark" ]; then
-              echo "lean: $1 was accepted before ($key)" >&2
+              echo "lean: $file was accepted before ($key)" >&2
               exit 0
             fi
-            "$real" "$1"
+            "$real" "$@"
             mkdir -p "$(dirname "$mark")"
             touch "$mark"
             exit 0

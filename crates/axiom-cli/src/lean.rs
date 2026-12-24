@@ -78,12 +78,10 @@ pub fn prove_all(
     rules: &[(&Contract, &Expr, PathBuf)],
     mut report: impl FnMut(usize, Outcome),
 ) -> Result<(), String> {
-    let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get());
-    let workers = cores.min(MAX_JOBS).min(rules.len());
     let next = AtomicUsize::new(0);
     let (sender, outcomes) = mpsc::channel();
     std::thread::scope(|scope| {
-        for _ in 0..workers {
+        for _ in 0..cores().min(MAX_JOBS).min(rules.len()) {
             let (next, sender) = (&next, sender.clone());
             scope.spawn(move || {
                 while let Some((index, (contract, candidate, path))) = {
@@ -117,13 +115,33 @@ pub fn prove_all(
     })
 }
 
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(1, |cores| cores.get())
+}
+
+/// `lean` on `path`. Several run at once and the SAT solver's time limit counts
+/// real time, so each gets only half of the cores unless the user says otherwise.
+///
+/// Lean gives each theorem a thread, and reserves 1 GB for its stack. With 50
+/// cases Linux then refuses to start the SAT solver ("not enough memory"),
+/// however much is free, so each gets a stack of 64 MB.
+fn lean(path: &Path) -> Command {
+    const THREADS: &str = "LEAN_NUM_THREADS";
+    let mut command = Command::new("lean");
+    command.arg("--tstack=65536").arg(path);
+    if std::env::var_os(THREADS).is_none() {
+        command.env(THREADS, (cores() / 2).max(1).to_string());
+    }
+    command
+}
+
 fn check(export: LeanExport, path: &Path) -> Result<Outcome, String> {
     let source = match export {
         LeanExport::Source(source) => source,
         LeanExport::NotCovered(reason) => return Ok(Outcome::NotCovered(reason)),
     };
     crate::write_file(path, source)?;
-    Ok(match Command::new("lean").arg(path).output() {
+    Ok(match lean(path).output() {
         Err(_) => Outcome::Skipped,
         Ok(run) if run.status.success() => Outcome::Proved,
         Ok(run) => {
