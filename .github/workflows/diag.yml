@@ -1,0 +1,27 @@
+name: diag split-bill lean
+on:
+  push:
+    branches: [diag/split-bill-lean]
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - "lean diag/cases.lean"
+          - "lean -j1 diag/cases.lean"
+          - "lean -j2 diag/cases.lean"
+          - "seq 4 | xargs -P4 -I{} lean diag/cases.lean"
+          - "lean diag/whole.lean"
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$(cat proofs/lean/lean-toolchain)"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: |
+          nproc; free -m; lean --version
+          set +e
+          /usr/bin/time -v bash -c '${{ matrix.run }}' > out.txt 2> err.txt
+          echo "exit $?"
+          cut -c1-400 out.txt | head -60; echo ----; cut -c1-400 err.txt | head -60; free -m; sudo dmesg | tail -5
