@@ -1,7 +1,7 @@
 // Scores the runs again without any agent, and writes results.json and results.md.
 //   node score.mjs             every run
 //   node score.mjs --selftest  the references must be right, the code before each request must not
-// Needs python3 and target/release/tenet.
+// Needs node 24, python3 and target/release/tenet.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -26,7 +26,14 @@ for (const task of tasks) {
 }
 
 function check(casesFile, target) {
-  const run = spawnSync("node", [path.join(here, "check.mjs"), casesFile, target], { encoding: "utf8", timeout: 120000, maxBuffer: 1 << 26 });
+  // The code under test was written by an agent: it may read these files, but not write, start programs or see the environment.
+  const limits = ["--permission", `--allow-fs-read=${here}`, `--allow-fs-read=${temp}`];
+  const run = spawnSync(process.execPath, [...limits, path.join(here, "check.mjs"), casesFile, target], {
+    encoding: "utf8",
+    env: {},
+    timeout: 120000,
+    maxBuffer: 1 << 26,
+  });
   try {
     // A module may print while it is read; the answer is the last line.
     return JSON.parse(run.stdout.trim().split("\n").at(-1));
