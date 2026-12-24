@@ -42,7 +42,7 @@ does not. The language itself is described in
   with any other number. Of a list of any length it knows the totals and how two
   totals compare item by item. A promise that needs more, or that the solver
   cannot decide in time, fails as `is not proven`. A promise cannot name a rule
-  that answers a list, and rules that can be negative do not mix with rules that
+  that answers a list or takes both a list and a record, and rules that can be negative do not mix with rules that
   cannot. `--lean` does not cover promises: they rest on Z3.
 - **Some number forms do not mix.** A button passes values only to a rule with
   the same decimal places, and a rule uses a rule from another file only with

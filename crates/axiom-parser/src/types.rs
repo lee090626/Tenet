@@ -683,6 +683,18 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
             } else {
                 String::new()
             };
+            // A promise calls the core of a list rule (`lists::rewrite_promises`).
+            let (local, params) = match named_lists.get(local) {
+                Some(list) => {
+                    let inputs = list.core_inputs().into_iter().enumerate();
+                    let params = inputs.map(|(k, place)| {
+                        let own = place.and_then(|place| params.get(place)?.split_once(": "));
+                        own.map_or(format!("v{k}"), |(_, ty)| format!("v{k}: {ty}"))
+                    });
+                    (format!("{local}__core"), params.collect())
+                }
+                None => (local.clone(), params),
+            };
             let mut sig = format!("{FROM_MARK}{local}({}){decimals}", params.join(", "));
             match answer
                 .as_deref()

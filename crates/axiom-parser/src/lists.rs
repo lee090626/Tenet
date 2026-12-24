@@ -138,6 +138,8 @@ fn head(line: &str, line_no: usize) -> Result<Option<Head>, String> {
     let mut out = Vec::new();
     let mut length: Option<String> = None;
     for param in params.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        // A promise is read before its types are (`s[n]: Size`).
+        let param = param.split(':').next().unwrap_or(param).trim();
         let Some((list, size)) = param.split_once('[') else {
             out.push((param.to_string(), false));
             continue;
@@ -391,6 +393,16 @@ impl Named {
         found
     }
 
+    /// Of a call of the core: the place of each number in the rule's own
+    /// inputs, `None` for the length and each total.
+    pub(crate) fn core_inputs(&self) -> Vec<Option<usize>> {
+        let numbers = (self.params.iter().enumerate()).filter(|(_, (_, list))| !list);
+        numbers
+            .map(|(place, _)| Some(place))
+            .chain(vec![None; 1 + self.folds.len()])
+            .collect()
+    }
+
     pub(crate) fn call_as(&mut self, rule: &str, here: &str) {
         for text in self.texts() {
             *text = rename(text, rule, here);
@@ -400,6 +412,9 @@ impl Named {
 
 /// The list rules of `source`, for the promises about them.
 pub(crate) fn named(source: &str) -> Result<BTreeMap<String, Named>, String> {
+    // Values of a `type` are their places, as the rules read them.
+    let expanded = crate::types::expand(source)?;
+    let source = expanded.as_ref().map_or(source, |types| &types.source);
     let lines: Vec<String> = source.lines().map(String::from).collect();
     let mut found = BTreeMap::new();
     for (start, end, head) in top_blocks(&lines)? {
@@ -462,6 +477,13 @@ pub(crate) fn rewrite_promises(
                             .iter()
                             .zip(&args)
                             .all(|((_, list), arg)| *list == lists.contains(arg));
+                    // A record input is one input per field: `order__price`.
+                    if rule.params.iter().any(|(p, _)| p.contains("__")) {
+                        return Err(format!(
+                            "line {}: `{name}` takes a list and a record; a promise cannot name such a rule yet",
+                            at + 1
+                        ));
+                    }
                     if !fits {
                         return Err(format!(
                             "line {}: `{name}` takes {}",

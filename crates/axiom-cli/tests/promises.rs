@@ -696,6 +696,96 @@ promise next_rate(x[n], r)
 }
 
 #[test]
+fn promises_cover_list_rules_that_take_a_type() {
+    let rules = "\
+type Size = small | large
+
+type Color = red | green | blue
+
+type Order
+  price
+  size: Size
+
+total(p[n], size: Size)
+  need n <= 5
+  need p <= 10
+  size is large -> sum(p) + 1
+  else -> sum(p)
+
+cost(s: Size, k)
+  need k <= 4
+  s is large -> k
+  else -> 1
+
+many(s[n]: Size, k)
+  need n <= 5
+  need k <= 4
+  else -> sum(min(cost(s, k), 4))
+
+kind(p[n])
+  need n <= 5
+  need p <= 10
+  sum(p) >= 20 -> large
+  else -> small
+
+rec(p[n], o: Order)
+  need n <= 5
+  need p <= 10
+  need o.price <= 10
+  else -> sum(p) + o.price
+";
+    let promises = "from rules: total, cost, many, kind, Size
+
+promise by_size(x[n], s: Size)
+  total(x, s) <= sum(x) + 1
+
+promise large_adds_one(x[n])
+  total(x, large) is sum(x) + 1
+
+promise cost_fits(s: Size, k)
+  cost(s, k) <= 4
+
+promise many_fit(x[n]: Size, k)
+  many(x, k) <= 20
+
+promise large_from_20(x[n])
+  need sum(x) >= 20
+  kind(x) is large
+
+promise wrong_size(x[n], s: Size)
+  total(x, s) <= sum(x)
+
+promise wrong_many(x[n]: Size, k)
+  many(x, k) <= 19
+";
+    let (_, text) = checked("types", rules, promises);
+    let [holds, broken, other] = sorted(&text);
+    let expected = [
+        "by_size",
+        "large_adds_one",
+        "cost_fits",
+        "many_fit",
+        "large_from_20",
+    ];
+    assert_eq!(holds, expected, "{text}");
+    assert_eq!(broken, ["wrong_size", "wrong_many"], "{text}");
+    assert!(other.is_empty(), "{text}");
+    for (promise, expected) in [
+        (
+            "from rules: total, Color\n\npromise p(x[n], s: Color)\n  total(x, s) <= 99\n",
+            "`total` takes a `Size` as input 1, got a `Color`",
+        ),
+        (
+            "from rules: rec, Order\n\npromise p(x[n], o: Order)\n  rec(x, o) <= 60\n",
+            "`rec` takes a list and a record",
+        ),
+    ] {
+        let (ok, text) = checked("types-refused", rules, promise);
+        assert!(!ok && text.contains(expected), "{expected}\n{text}");
+    }
+}
+
+#[test]
 fn a_promise_that_cannot_be_read_says_what_to_write() {
     let rules = format!("{LISTS}\n{REPEATS}");
     for (promise, expected) in [
