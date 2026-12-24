@@ -148,10 +148,9 @@ impl Project {
         let path = root.join(PROMISES);
         self.link_promises_at(source, &root, &path)
             .map_err(|error| {
-                error
-                    .replace(&path.display().to_string(), &shown.display().to_string())
-                    // The user named a promise over lists without it.
-                    .replace("__core", "")
+                as_written(
+                    &error.replace(&path.display().to_string(), &shown.display().to_string()),
+                )
             })
     }
 
@@ -428,6 +427,22 @@ fn hide(
     }
 }
 
+/// `error` without what Tenet adds to a promise over lists: `__core` and
+/// `__item1` after its name, and the hidden needs that end a name line.
+fn as_written(error: &str) -> String {
+    let lines = error.lines().map(|line| {
+        let line = line.split(" __need ").next().unwrap_or(line);
+        let line = line.replace("__core", "");
+        let mut parts = line.split("__item");
+        let mut out = parts.next().unwrap_or_default().to_string();
+        for part in parts {
+            out += part.trim_start_matches(|c: char| c.is_ascii_digit());
+        }
+        out
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 fn binary(op: BinaryOp, left: SpecExpr, right: SpecExpr) -> SpecExpr {
     SpecExpr::Binary(op, Box::new(left), Box::new(right))
 }
@@ -455,6 +470,7 @@ struct Known {
     accepted: SpecExpr,
     args: Vec<SpecExpr>,
     count: usize,
+    signed: bool,
     /// The answer one step earlier is the rule's own answer for one less.
     chained: bool,
     answer: SpecExpr,
@@ -482,6 +498,7 @@ impl Known {
             rule: call.rule.clone(),
             accepted: all([no_minus].into_iter().chain(needs)),
             count,
+            signed: start.params[count].ty == Type::I32,
             chained: counted || !(reads(start) || reads(step)),
             args,
             answer: SpecExpr::Ident(call.answer.clone()),
@@ -489,16 +506,20 @@ impl Known {
         }
     }
 
-    /// Only read where the count is not 0.
+    /// Only read where the count is at least 1.
     fn one_less(&self) -> SpecExpr {
         binary(
-            BinaryOp::SubChecked,
+            if self.signed {
+                BinaryOp::SubWrap
+            } else {
+                BinaryOp::SubChecked
+            },
             self.args[self.count].clone(),
             SpecExpr::Number(1),
         )
     }
 
-    /// The answer is the start's for 0, else one step from the one before:
+    /// The answer is the start's for 0 or less, else one step from the one before:
     /// what the rule promises of them, then how the step computes it.
     fn itself(&self, made: &Repeated) -> [SpecExpr; 2] {
         let of_start = named(&made.start, &self.args);
@@ -526,7 +547,7 @@ impl Known {
                 self.accepted.clone(),
                 SpecExpr::If(
                     Box::new(binary(
-                        BinaryOp::Eq,
+                        BinaryOp::Le,
                         self.args[self.count].clone(),
                         SpecExpr::Number(0),
                     )),

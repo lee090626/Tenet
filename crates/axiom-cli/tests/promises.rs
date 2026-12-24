@@ -622,6 +622,80 @@ promise wrong_huge(a[n]) with big numbers
 }
 
 #[test]
+fn a_count_below_zero_repeats_nothing() {
+    let rules = "\
+counter(years) can be negative
+  need years >= -5
+  need years <= 10
+  start -> 0
+  repeat years
+  value >= 100 -> 100
+  else -> value + 1
+  promise answer >= 0
+  promise answer <= 100
+";
+    let promises = "from rules: counter
+
+promise at_least_one(years) can be negative
+  need years is not 0
+  counter(years) >= 1
+
+promise none_below_zero(years) can be negative
+  need years <= 0
+  counter(years) is 0
+
+promise one_more(years) can be negative
+  need years >= 0
+  need years <= 9
+  counter(years + 1) <= counter(years) + 1
+
+promise always_more(years) can be negative
+  need years <= 9
+  counter(years + 1) > counter(years)
+";
+    let (_, text) = checked("below-zero", rules, promises);
+    let [holds, broken, other] = sorted(&text);
+    assert_eq!(holds, ["none_below_zero", "one_more"], "{text}");
+    assert_eq!(broken, ["at_least_one", "always_more"], "{text}");
+    assert!(other.is_empty(), "{text}");
+}
+
+#[test]
+fn a_promise_covers_the_numbers_a_list_rule_uses_on_each_item() {
+    let rules = "\
+cart(prices[n], rate)
+  need n <= 10
+  need prices <= 100
+  need rate <= 3
+  else -> sum(prices * rate)
+";
+    let promises = "from rules: cart
+
+promise three_times(x[n], r)
+  cart(x, r) <= sum(x) * 3
+
+promise next_rate(x[n], r)
+  cart(x, r) <= cart(x, r + 1)
+";
+    let (ok, text) = checked("item-number", rules, promises);
+    assert!(ok, "{text}");
+    // The rule starts to accept rate 4, and the promise covers it.
+    let (_, text) = checked(
+        "item-number-wider",
+        &rules.replace("rate <= 3", "rate <= 4"),
+        promises,
+    );
+    assert_eq!(sorted(&text)[1], ["three_times"], "{text}");
+    let (ok, text) = checked(
+        "item-number-shown",
+        rules,
+        "from rules: cart\n\npromise p(x[n], r)\n  cart(x, r) <= sum(x * 100000000)\n",
+    );
+    let (_, error) = text.split_once("error: ").unwrap();
+    assert!(!ok && !error.contains("__"), "{text}");
+}
+
+#[test]
 fn a_promise_that_cannot_be_read_says_what_to_write() {
     let rules = format!("{LISTS}\n{REPEATS}");
     for (promise, expected) in [

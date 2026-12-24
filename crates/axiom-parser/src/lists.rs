@@ -445,6 +445,13 @@ pub(crate) fn rewrite_promises(
     for (start, end, head) in &top_blocks(&lines)? {
         let lists = list_names(&head.params);
         let mut needs: Vec<String> = Vec::new();
+        let values: Vec<String> = lines[start + 1..*end]
+            .iter()
+            .filter_map(|line| {
+                let (name, _) = strip_comment(line).split_once('=')?;
+                is_word_text(name.trim()).then(|| name.trim().to_string())
+            })
+            .collect();
         for (at, line) in lines.iter_mut().enumerate().take(*end).skip(start + 1) {
             for (name, rule) in rules {
                 *line = replace_calls(line, name, &mut |inner: &str| {
@@ -491,6 +498,16 @@ pub(crate) fn rewrite_promises(
                         .chain([(rule.length.as_str(), head.length.clone())])
                         .collect();
                     for need in &rule.needs {
+                        // The name line cannot read a list's total or a named value.
+                        let unread = rule.params.iter().zip(&args).any(|((p, list), arg)| {
+                            !list
+                                && mentions(need, p)
+                                && (lists.iter().any(|l| mentions(arg, l))
+                                    || values.iter().any(|v| mentions(arg, v)))
+                        });
+                        if unread {
+                            continue;
+                        }
                         let need = rename_all(need, &names);
                         if !needs.contains(&need) {
                             needs.push(need);
@@ -1312,7 +1329,18 @@ fn split(
                 .collect(),
             needs: item_needs
                 .iter()
-                .filter(|need| lists.iter().any(|l| mentions(need, l)))
+                .filter(|need| {
+                    // Of the numbers, only those its items are computed with.
+                    lists.iter().any(|l| mentions(need, l))
+                        || scalars.iter().any(|scalar| {
+                            mentions(need, scalar)
+                                && (sums.iter().any(|(_, inner)| mentions(inner, scalar))
+                                    || item_needs.iter().any(|other| {
+                                        mentions(other, scalar)
+                                            && lists.iter().any(|l| mentions(other, l))
+                                    }))
+                        })
+                })
                 .filter_map(|need| need.strip_prefix("need "))
                 .map(String::from)
                 .collect(),

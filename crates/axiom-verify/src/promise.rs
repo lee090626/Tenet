@@ -474,7 +474,8 @@ impl Search {
             else {
                 continue;
             };
-            let count = args[call.count];
+            // A count below 0 runs no step, as in emitted code.
+            let count = value(args[call.count], self.signed).max(0) as u64;
             if count > MOST_STEPS {
                 return None;
             }
