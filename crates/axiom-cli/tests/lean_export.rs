@@ -184,7 +184,7 @@ fn a_rejected_split_proof_falls_back_to_the_whole_proof() {
     let lean = bin.join("lean");
     std::fs::write(
         &lean,
-        "#!/bin/sh\nif grep -q rcases \"$1\"; then echo \"error: unsolved goals\"; exit 1; fi\nexit 0\n",
+        "#!/bin/sh\nif grep -q rcases \"$2\"; then echo \"error: unsolved goals\"; exit 1; fi\nexit 0\n",
     )
     .unwrap();
     std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).unwrap();

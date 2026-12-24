@@ -291,7 +291,32 @@ fn build(
         );
     }
     let hypothesis = format!("({inputs} && {need})");
+    let name = ident(&contract.name);
+    // Without hints each case is a theorem of its own: Lean proves theorems
+    // side by side, but the cases inside one proof one after another.
+    let mut case_theorems = String::new();
     let proof = match split {
+        Some((input, low, high)) if steps.is_empty() => {
+            let input = ident(input);
+            let mut cases = String::new();
+            let mut closed = String::new();
+            for value in low..=high {
+                let _ = writeln!(
+                    case_theorems,
+                    "theorem {name}_case_{value}{binders} (h : {input} = {value}#{width}) :\n    (!{hypothesis} || {goal}) = true := by\n  subst h; {BV_DECIDE}\n"
+                );
+                let _ = write!(cases, "{input} = {value}#{width} ∨ ");
+                let _ = writeln!(
+                    closed,
+                    "  · exact {name}_case_{value} {} h",
+                    names.join(" ")
+                );
+            }
+            let bound = vec!["h"; (high - low + 2) as usize].join(" | ");
+            format!(
+                "  rcases (show {cases}{hypothesis} = false by {BV_DECIDE}) with {bound}\n{closed}  · first | (rw [h]; rfl) | simp [h]"
+            )
+        }
         None => format!("{steps}  {BV_DECIDE}"),
         Some((name, low, high)) => {
             // Either the `need` lines fail, or the input is one of its values.
@@ -308,10 +333,10 @@ fn build(
         }
     };
     out += &lemmas;
+    out += &case_theorems;
     let _ = writeln!(
         out,
-        "/-- When the `need` lines hold, the answer is defined and keeps every promise. -/\ntheorem {}_proved{binders} :\n    (!{hypothesis} || {goal}) = true := by\n{proof}",
-        ident(&contract.name),
+        "/-- When the `need` lines hold, the answer is defined and keeps every promise. -/\ntheorem {name}_proved{binders} :\n    (!{hypothesis} || {goal}) = true := by\n{proof}",
     );
     Ok(out)
 }
