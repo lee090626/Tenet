@@ -502,6 +502,9 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
     let mut added_types: Vec<String> = Vec::new();
     let mut known: Vec<AnswerRange> = Vec::new();
     // Imported list rules, by the name this file uses (see `lists::rewrite_imported`).
+    // A promises file read as rules: it may name every kind of rule.
+    let promises = crate::promises::reads_as_promises(source);
+    let mut named_lists = std::collections::BTreeMap::new();
     let mut imported_callees: std::collections::BTreeMap<String, crate::lists::Callee> =
         std::collections::BTreeMap::new();
     for line in &mut lines {
@@ -535,8 +538,47 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
         };
         let other_callees =
             crate::lists::callees(&other).map_err(|error| format!("{}: {error}", file.trim()))?;
-        let items = import_items(names);
+        let (file, mut items) = (file.trim().to_string(), import_items(names));
+        if promises {
+            let mut rules =
+                crate::lists::named(&other).map_err(|error| format!("{file}: {error}"))?;
+            for (name, local) in items.clone() {
+                let Some(mut rule) = rules.remove(&name) else {
+                    continue;
+                };
+                // The rules its totals call come too, by a name of their own.
+                for used in rule.calls() {
+                    let here = match items.iter().find(|(name, _)| *name == used) {
+                        Some((_, here)) => here.clone(),
+                        None if ranges.iter().any(|(rule, _, _)| *rule == used) => {
+                            let here = format!("{local}__{used}");
+                            items.push((used.clone(), here.clone()));
+                            here
+                        }
+                        None => {
+                            return Err(format!(
+                                "`{name}` uses `{used}` on the items of its lists; a promise about it needs `{used}` to answer one number, in the same file"
+                            ));
+                        }
+                    };
+                    rule.call_as(&used, &here);
+                }
+                named_lists.insert(local, rule);
+            }
+            let names: Vec<String> = (items.iter())
+                .map(|(name, local)| format!("{name} as {local}"))
+                .collect();
+            *line = format!("from {file}: {}", names.join(", "));
+        }
         for (name, local) in &items {
+            // What a rule that repeats or calls itself answers, for a promise.
+            let part = |suffix: &str| {
+                let part = format!("{name}__{suffix}");
+                ranges.iter().find(|(rule, _, _)| *rule == part)
+            };
+            if let (Some(start), Some(step)) = (part("start"), part("step")) {
+                known.push((local.clone(), start.1.min(step.1), start.2.max(step.2)));
+            }
             if let Some(callee) = other_callees.get(name) {
                 imported_callees.insert(local.clone(), callee.clone());
             }
@@ -674,11 +716,13 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
         };
     }
     chain.pop();
-    if added.is_empty() && imported_callees.is_empty() {
+    if added.is_empty() && imported_callees.is_empty() && named_lists.is_empty() {
         return Ok((source.to_string(), known));
     }
     let mut body = lines.join("\n");
-    if !imported_callees.is_empty() {
+    if !named_lists.is_empty() {
+        body = crate::lists::rewrite_promises(&body, &named_lists)?;
+    } else if !imported_callees.is_empty() {
         body = crate::lists::rewrite_imported(&body, &imported_callees)?;
     }
     if added.is_empty() {

@@ -42,6 +42,14 @@ pub fn has_promises(source: &str) -> bool {
     source.lines().any(|line| header(line).is_some())
 }
 
+/// Whether `source` is a promises file read as rules ([`PromiseFile::rules`]).
+pub(crate) fn reads_as_promises(source: &str) -> bool {
+    source.lines().any(|line| {
+        line.strip_suffix(HOLDS)
+            .is_some_and(|rest| rest.ends_with("-> "))
+    })
+}
+
 /// Reads a promises file. An error names the line: `line N: ...`.
 pub fn promise_file(source: &str) -> Result<PromiseFile, String> {
     let mut promises: Vec<Promise> = Vec::new();
@@ -77,11 +85,6 @@ pub fn promise_file(source: &str) -> Result<PromiseFile, String> {
                     "line {line}: a promises file holds only `from` lines and `promise name(a, b)` blocks; put rules in another file"
                 ));
             };
-            if rest.ends_with("decimals") || rest.ends_with("decimal") {
-                return Err(format!(
-                    "line {line}: promises about rules with decimals are not supported yet"
-                ));
-            }
             let name = rest.split('(').next().unwrap_or_default().trim();
             if promises.iter().any(|known| known.name == name) {
                 return Err(format!("line {line}: promise `{name}` is already written"));
@@ -191,10 +194,6 @@ mod tests {
             (
                 "promise p(a)\n  a <= 1\npromise p(b)\n  b <= 1\n",
                 "line 3: promise `p` is already",
-            ),
-            (
-                "promise p(a) with 2 decimals\n  a <= 1\n",
-                "line 1: promises about rules with decimals",
             ),
             ("from r: f\n  a <= 1\n", "line 2: expected `promise"),
         ] {

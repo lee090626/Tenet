@@ -37,12 +37,13 @@ does not. The language itself is described in
   answers on its own (`repeat` in examples/repeat, self-calls in
   examples/recursion), but a rule that calls it fails with `unknown contract
   call`.
-- **Promises are about rules with one answer for fixed inputs.** `promises.ax`
-  cannot name a rule that repeats, calls itself or takes a list of any length,
-  and a promise with decimals is not supported. Rules that can be negative and
-  rules that cannot do not mix in one promise. A promise the solver cannot
-  decide in time fails as `is not proven`. `--lean` does not cover promises:
-  they rest on Z3.
+- **Some promises are true but cannot be proven.** Of a rule that repeats, the
+  proof knows one step, so a promise can compare `n` steps with `n + 1` but not
+  with any other number. Of a list of any length it knows the totals and how two
+  totals compare item by item. A promise that needs more, or that the solver
+  cannot decide in time, fails as `is not proven`. A promise cannot name a rule
+  that answers a list, and rules that can be negative do not mix with rules that
+  cannot. `--lean` does not cover promises: they rest on Z3.
 - **Some number forms do not mix.** A button passes values only to a rule with
   the same decimal places, and a rule uses a rule from another file only with
   the same places; pages calculate only with values that cannot be negative.

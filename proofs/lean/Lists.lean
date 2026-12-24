@@ -129,6 +129,19 @@ theorem sum_mul {α} (c : Int) (f : α → Int) : ∀ xs : List α,
   | [] => by simp
   | x :: xs => by simp only [List.map_cons, List.sum_cons, sum_mul c f xs, Int.mul_add]
 
+/-- Items each at most `c` times others have a sum at most `c` times theirs:
+a promise that compares two totals is proven item by item. With `max_bounds`,
+`max_ge` and `single_le_sum`, a largest item is at most the sum; with
+`sum_bounds`, a sum is at most the length times the largest item. -/
+theorem sum_le_sum {α} (c : Int) (f g : α → Int) : ∀ xs : List α, (∀ x ∈ xs, f x ≤ c * g x) →
+    (xs.map f).sum ≤ c * (xs.map g).sum
+  | [], _ => by simp
+  | x :: xs, h => by
+    have hx := h x (by simp)
+    have ih := sum_le_sum c f g xs (fun y hy => h y (by simp [hy]))
+    simp only [List.map_cons, List.sum_cons, Int.mul_add]
+    omega
+
 theorem sum_const {α} (d : Int) (xs : List α) : (xs.map fun _ => d).sum = xs.length * d := by
   induction xs with
   | nil => simp

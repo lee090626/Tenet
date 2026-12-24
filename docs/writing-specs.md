@@ -791,6 +791,40 @@ error: promises.ax:4: promise refund_fits is broken
 
 Only `promise holds` passes.
 
+**Lists of any length.** Give the promise a list and pass it whole. It covers
+every list the rules accept, of every length:
+
+<!-- fragment -->
+```
+from rules: cart, best
+
+promise at_most_total(prices[n], tier)
+  cart(prices, tier) <= sum(prices)
+
+promise best_in_cart(prices[n])
+  best(prices) <= cart(prices, 0)
+```
+
+The condition compares single numbers: `sum(...)`, `min(...)`, `max(...)`,
+`count(...)` and answers of rules, not the items themselves.
+
+**Rules that repeat or call themselves.** The proof knows the rule's own
+`promise` lines and one step. So compare a number of steps with one more, not
+with any larger number; the first says the second too:
+
+<!-- fragment -->
+```
+from rules: savings
+
+promise grows_each_year(money, rate, years)
+  need years <= 99
+  savings(money, rate, years) <= savings(money, rate, years + 1)
+```
+
+**Decimals, negative and big numbers.** End the name line of the promise as the
+rules it names end theirs: `with 2 decimals`, `can be negative`,
+`with big numbers`.
+
 ### Keeping the promises when the rules change
 
 Whoever changes the rules can change `promises.ax` too, so check a pull

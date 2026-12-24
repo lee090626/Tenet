@@ -121,6 +121,10 @@ struct Head {
     suffix: String,
     /// Hidden `need`s on list items (`crate::types`: a list of choices).
     item_marks: Vec<String>,
+    /// Hidden limits on the length (`n >= 1`, `n <= 100`), from the list rules
+    /// a promise names.
+    least: Option<u64>,
+    most: Option<u64>,
 }
 
 /// Reads a name line; `None` unless an input is a list of any length.
@@ -164,8 +168,17 @@ fn head(line: &str, line_no: usize) -> Result<Option<Head>, String> {
     let mut marks = suffix.split(crate::types::NEED_MARK);
     let mut suffix = marks.next().unwrap_or_default().to_string();
     let mut item_marks = Vec::new();
+    let (mut least, mut most) = (None, None);
+    let limit = |mark: &str, op: &str| -> Option<u64> {
+        let (left, right) = mark.split_once(op)?;
+        (left.trim() == length).then(|| right.trim().parse().ok())?
+    };
     for mark in marks {
-        if out.iter().any(|(p, list)| *list && mentions(mark, p)) {
+        if let Some(k) = limit(mark, ">=") {
+            least = Some(least.map_or(k, |l: u64| l.max(k)));
+        } else if let Some(k) = limit(mark, "<=") {
+            most = Some(most.map_or(k, |m: u64| m.min(k)));
+        } else if out.iter().any(|(p, list)| *list && mentions(mark, p)) {
             item_marks.push(mark.trim().to_string());
         } else {
             suffix += crate::types::NEED_MARK;
@@ -183,6 +196,8 @@ fn head(line: &str, line_no: usize) -> Result<Option<Head>, String> {
         length,
         suffix: suffix.trim().to_string(),
         item_marks,
+        least,
+        most,
     }))
 }
 
@@ -268,7 +283,7 @@ pub(crate) fn expand(source: &str) -> Result<Option<Expanded>, String> {
     let mut appended = String::new();
     let mut rules = Vec::new();
     for (start, end, head) in blocks {
-        let (item_rules, core_text, rule) = split(&head, &lines[start..end], start + 1)?;
+        let (item_rules, core_text, rule, _) = split(&head, &lines[start..end], start + 1)?;
         for (offset, line) in core_text.into_iter().enumerate() {
             lines[start + offset] = line;
         }
@@ -338,6 +353,181 @@ pub(crate) struct Callee {
     expr: String,
 }
 
+/// A list rule as a promise may name it: every fold its core takes, and what
+/// it needs of its lists, in its own names.
+pub(crate) struct Named {
+    params: Vec<(String, bool)>,
+    length: String,
+    folds: Vec<(Fold, String)>,
+    needs: Vec<String>,
+    /// The answer is a list, so no comparison can name it.
+    each: bool,
+}
+
+impl Named {
+    fn texts(&mut self) -> impl Iterator<Item = &mut String> {
+        (self.folds.iter_mut().map(|(_, text)| text)).chain(&mut self.needs)
+    }
+
+    /// The rules its folds and needs call.
+    pub(crate) fn calls(&mut self) -> Vec<String> {
+        const OURS: [&str; 10] = [
+            "sum", "min", "max", "count", "up", "round", "and", "or", "not", "mod",
+        ];
+        let mut found: Vec<String> = Vec::new();
+        for text in self.texts() {
+            for (open, _) in text.match_indices('(') {
+                let before = text[..open].trim_end();
+                let start = before
+                    .rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .map_or(0, |at| at + 1);
+                let name = &before[start..];
+                let is_name = name.starts_with(|c: char| c.is_alphabetic());
+                if is_name && !OURS.contains(&name) && !found.iter().any(|own| own == name) {
+                    found.push(name.to_string());
+                }
+            }
+        }
+        found
+    }
+
+    pub(crate) fn call_as(&mut self, rule: &str, here: &str) {
+        for text in self.texts() {
+            *text = rename(text, rule, here);
+        }
+    }
+}
+
+/// The list rules of `source`, for the promises about them.
+pub(crate) fn named(source: &str) -> Result<BTreeMap<String, Named>, String> {
+    let lines: Vec<String> = source.lines().map(String::from).collect();
+    let mut found = BTreeMap::new();
+    for (start, end, head) in top_blocks(&lines)? {
+        let (_, _, rule, taken) = split(&head, &lines[start..end], start + 1)?;
+        let mut needs = taken.needs;
+        needs.push(format!("{} <= {}", head.length, rule.max));
+        needs.push(format!("{} >= {}", head.length, rule.least));
+        found.insert(
+            head.name,
+            Named {
+                params: head.params,
+                length: head.length,
+                folds: taken.folds,
+                needs,
+                each: rule.each,
+            },
+        );
+    }
+    Ok(found)
+}
+
+/// `text` with each word of `names` replaced by its text, all at once.
+fn rename_all(text: &str, names: &[(&str, String)]) -> String {
+    let mut out = text.to_string();
+    for (k, (from, _)) in names.iter().enumerate() {
+        out = rename(&out, from, &format!("__named{k}__"));
+    }
+    for (k, (_, to)) in names.iter().enumerate() {
+        out = rename(&out, &format!("__named{k}__"), to);
+    }
+    out
+}
+
+/// `source`, a promises file read as rules, with each call of a list rule
+/// (`rules`, by the name used here) written as a call of its core. What the
+/// rule needs of its lists goes to the promise's name line, so the promise is
+/// about every list the rules accept.
+pub(crate) fn rewrite_promises(
+    source: &str,
+    rules: &BTreeMap<String, Named>,
+) -> Result<String, String> {
+    let mut lines: Vec<String> = source.lines().map(String::from).collect();
+    for (start, end, head) in &top_blocks(&lines)? {
+        let lists = list_names(&head.params);
+        let mut needs: Vec<String> = Vec::new();
+        for (at, line) in lines.iter_mut().enumerate().take(*end).skip(start + 1) {
+            for (name, rule) in rules {
+                *line = replace_calls(line, name, &mut |inner: &str| {
+                    let args = top_args(inner);
+                    let fits = args.len() == rule.params.len()
+                        && rule
+                            .params
+                            .iter()
+                            .zip(&args)
+                            .all(|((_, list), arg)| *list == lists.contains(arg));
+                    if !fits {
+                        return Err(format!(
+                            "line {}: `{name}` takes {}",
+                            at + 1,
+                            rule.params
+                                .iter()
+                                .map(|(p, list)| if *list {
+                                    format!("a whole list for `{p}`")
+                                } else {
+                                    format!("a number for `{p}`")
+                                })
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ));
+                    }
+                    if rule.each {
+                        return Err(format!(
+                            "line {}: `{name}` answers a list; put a `promise` line in `{name}` itself, like `promise sum(answer) <= total`",
+                            at + 1
+                        ));
+                    }
+                    let names: Vec<(&str, String)> = rule
+                        .params
+                        .iter()
+                        .zip(&args)
+                        .map(|((p, list), arg)| {
+                            let arg = if *list {
+                                arg.to_string()
+                            } else {
+                                format!("({arg})")
+                            };
+                            (p.as_str(), arg)
+                        })
+                        .chain([(rule.length.as_str(), head.length.clone())])
+                        .collect();
+                    for need in &rule.needs {
+                        let need = rename_all(need, &names);
+                        if !needs.contains(&need) {
+                            needs.push(need);
+                        }
+                    }
+                    let mut core: Vec<String> = rule
+                        .params
+                        .iter()
+                        .zip(&args)
+                        .filter(|((_, list), _)| !list)
+                        .map(|(_, arg)| arg.to_string())
+                        .collect();
+                    core.push(format!("count({})", lists[0]));
+                    core.extend(
+                        rule.folds
+                            .iter()
+                            .map(|(fold, e)| format!("{}({})", fold.word(), rename_all(e, &names))),
+                    );
+                    Ok(format!("{name}__core({})", core.join(", ")))
+                })?;
+            }
+        }
+        let name_line = strip_comment(&lines[*start]).trim_end().to_string();
+        lines[*start] = needs.iter().fold(name_line, |line, need| {
+            format!("{line}{}{need}", crate::types::NEED_MARK)
+        });
+    }
+    Ok(lines.join("\n"))
+}
+
+/// What [`split`] read of a rule's lists: each fold as written, and the
+/// conditions of the `need` lines about their items.
+struct Taken {
+    folds: Vec<(Fold, String)>,
+    needs: Vec<String>,
+}
+
 /// The list rules whose answer is one plain fold (`sum`, `min` or `max`) over
 /// their items (and no `each`/`position`). A caller computes that fold over its
 /// own list and calls the core, so the callee's loop is not repeated per call.
@@ -351,7 +541,7 @@ fn callees_of(
         let [list] = lists.as_slice() else {
             continue;
         };
-        let Ok((_, _, rule)) = split(head, &lines[*start..*end], start + 1) else {
+        let Ok((_, _, rule, _)) = split(head, &lines[*start..*end], start + 1) else {
             continue;
         };
         let [fold] = rule.folds.as_slice() else {
@@ -492,7 +682,7 @@ fn split(
     head: &Head,
     block: &[String],
     first_line: usize,
-) -> Result<(String, Vec<String>, ListRule), String> {
+) -> Result<(String, Vec<String>, ListRule, Taken), String> {
     let lists: Vec<&str> = head
         .params
         .iter()
@@ -526,6 +716,7 @@ fn split(
                 .split_once(">=")?;
             (name.trim() == length).then(|| k.trim().parse::<u64>().ok())?
         })
+        .chain(head.least)
         .max()
         .unwrap_or(0);
     // An answer line using a list item outside `sum`/`count` makes the answer
@@ -816,6 +1007,11 @@ fn split(
         }
         core[offset] = format!("{indent}{rewritten}");
     }
+    let limit = match (limit, head.most) {
+        (Some((offset, max)), Some(most)) => Some((offset, max.min(most))),
+        (None, Some(most)) => Some((0, most)),
+        (limit, None) => limit,
+    };
     let Some((limit_offset, max)) = limit else {
         return Err(format!(
             "line {first_line}: add `need {length} <= 1000` (any number) to limit how many items `{}` can have",
@@ -1054,7 +1250,11 @@ fn split(
         let raw = &block[limit_offset];
         raw[..raw.len() - raw.trim_start().len()].to_string()
     };
-    core[limit_offset] = format!("{indent}need {length} >= 0 and {length} <= {max}{bounds}");
+    let limits = format!("{length} >= 0 and {length} <= {max}{bounds}");
+    // A limit from the rules a promise names is on the name line.
+    if limit_offset > 0 {
+        core[limit_offset] = format!("{indent}need {limits}");
+    }
     let mut core_params: Vec<String> = if each { &all } else { &scalars }
         .iter()
         .map(|s| s.to_string())
@@ -1066,7 +1266,7 @@ fn split(
     }
     core_params.extend(results);
     // A core run once per item takes the items, and their hidden `need`s.
-    let marks: String = if each {
+    let mut marks: String = if each {
         head.item_marks
             .iter()
             .map(|m| format!("{}{m}", crate::types::NEED_MARK))
@@ -1074,6 +1274,9 @@ fn split(
     } else {
         String::new()
     };
+    if limit_offset == 0 {
+        marks += &format!("{}{limits}", crate::types::NEED_MARK);
+    }
     core[0] = format!(
         "{}__core({}){suffix}{marks}",
         head.name,
@@ -1092,6 +1295,27 @@ fn split(
             each,
             uses: deps,
             position,
+        },
+        Taken {
+            folds: sums
+                .iter()
+                .map(|(fold, inner)| {
+                    // `sum1` stands for a list's sum inside another sum.
+                    let whole = sums
+                        .iter()
+                        .enumerate()
+                        .fold(inner.clone(), |text, (j, (_, l))| {
+                            rename(&text, &format!("sum{}", j + 1), &format!("sum({l})"))
+                        });
+                    (*fold, whole)
+                })
+                .collect(),
+            needs: item_needs
+                .iter()
+                .filter(|need| lists.iter().any(|l| mentions(need, l)))
+                .filter_map(|need| need.strip_prefix("need "))
+                .map(String::from)
+                .collect(),
         },
     ))
 }
