@@ -2787,16 +2787,28 @@ fn rewrite_one_division(
 fn one_division(inside: &str, slash: usize, name: &str, line_no: usize) -> Result<(), String> {
     let mut depth = 0;
     let mut other = None;
-    let first = inside.len() - inside.trim_start().len();
+    // The last character that is not a space.
+    let mut before = None;
     for (index, c) in inside.char_indices() {
         match c {
             '(' => depth += 1,
             ')' => depth -= 1,
-            // A sign: `round(-x / 3)`.
-            '-' if index == first => {}
+            // A sign: `round(-x / 3)`, `round(x * -25 / 1000)`.
+            '-' if before.is_none_or(|c| "+-*/(,".contains(c)) => {}
             '+' | '-' | '/' if depth == 0 && index != slash => other = other.or(Some(c)),
             '*' if depth == 0 && index > slash => other = other.or(Some(c)),
+            // `a / b mod c` takes the remainder of the division.
+            'm' if depth == 0
+                && index > slash
+                && inside[index..].starts_with("mod ")
+                && inside[..index].ends_with([' ', ')']) =>
+            {
+                other = other.or(Some(c));
+            }
             _ => {}
+        }
+        if !c.is_whitespace() {
+            before = Some(c);
         }
     }
     let written = inside.trim();
@@ -3848,6 +3860,7 @@ mod tests {
             "a / b * 2",
             "a - 1 / b",
             "a / 2 / b",
+            "a / 10 mod 3",
         ] {
             for name in ["up", "round"] {
                 let error = rule(&format!("{name}({wrong})")).unwrap_err();
@@ -3858,6 +3871,13 @@ mod tests {
             assert!(rule(&format!("up({right})")).is_ok(), "{right}");
         }
         assert!(rule("up(a / b) + round(a / b) * 2").is_ok());
+        // A sign is no subtraction, wherever it stands.
+        for value in ["a * -25 / 1000", "a / -3", "-a / 3"] {
+            let rule = format!(
+                "f(a) can be negative\n  need a <= 1000 and a >= -1000\n  else -> round({value})\n"
+            );
+            assert!(crate::parse_module(&rule).is_ok(), "{value}");
+        }
     }
 
     #[test]

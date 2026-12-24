@@ -2,7 +2,7 @@
 //! some kinds; the block that holds it is left out, with the blocks that need
 //! it, and the rest is read again.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::{AnswerRange, Module, parse_module_known, simple};
 
@@ -62,25 +62,40 @@ fn place(error: &str) -> Place {
     if head.is_empty() || head.contains(|c: char| c.is_whitespace() || c == '.' || c == '`') {
         return Place::Unknown;
     }
-    // A rule written out from another: `rule__step`, `rule_2`.
-    let rule = head.split("__").next().unwrap_or(head);
-    let rule = match rule.rsplit_once('_') {
-        Some((name, n)) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => name,
-        _ => rule,
+    Place::Rule(head.to_string())
+}
+
+/// `place` with a rule written out from another (`rule__step`, `rule_2`) as
+/// the rule the user wrote.
+fn written(place: Place, blocks: &[Block]) -> Place {
+    let Place::Rule(name) = place else {
+        return place;
     };
-    Place::Rule(rule.to_string())
+    let is_rule = |name: &str| blocks.iter().any(|b| b.rule && b.names[0] == name);
+    let whole = name.split("__").next().unwrap_or(&name);
+    Place::Rule(match whole.rsplit_once('_') {
+        Some((rule, n))
+            if !is_rule(whole) && !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) =>
+        {
+            rule.to_string()
+        }
+        _ => whole.to_string(),
+    })
 }
 
 /// `error` without the errors that say again what one before them says. A file
 /// written out from another repeats some of its lines, and so their errors.
-pub(crate) fn distinct(error: String) -> String {
+/// `source` is the file as the user wrote it.
+pub(crate) fn distinct(error: String, source: &str) -> String {
+    let blocks = blocks(source);
     let mut seen: Vec<Place> = Vec::new();
     let mut kept: Vec<String> = Vec::new();
     for entry in entries(&error) {
-        if kept.is_empty() || (entry.place != Place::Unknown && !seen.contains(&entry.place)) {
+        let place = written(entry.place, &blocks);
+        if kept.is_empty() || (place != Place::Unknown && !seen.contains(&place)) {
             kept.push(entry.text);
         }
-        seen.push(entry.place);
+        seen.push(place);
     }
     kept.join("\n")
 }
@@ -90,6 +105,8 @@ pub(crate) fn distinct(error: String) -> String {
 struct Block {
     lines: std::ops::Range<usize>,
     names: Vec<String>,
+    /// Holds a rule, whose name is the only one it brings.
+    rule: bool,
     mentions: BTreeSet<String>,
 }
 
@@ -109,7 +126,7 @@ fn blocks(source: &str) -> Vec<Block> {
         let top = !text.starts_with(' ') && !text.starts_with('\t');
         if top || blocks.is_empty() {
             let head = text.split(['(', '[']).next().unwrap_or(text);
-            let names = match head.strip_prefix("type ") {
+            let names: Vec<String> = match head.strip_prefix("type ") {
                 // Its values are names too.
                 Some(_) => words(text).skip(1).collect(),
                 None if head.starts_with("from ") => words(text).skip(1).collect(),
@@ -117,6 +134,7 @@ fn blocks(source: &str) -> Vec<Block> {
             };
             blocks.push(Block {
                 lines: index..index,
+                rule: names.len() == 1 && text.contains('('),
                 names,
                 mentions: BTreeSet::new(),
             });
@@ -131,52 +149,70 @@ fn blocks(source: &str) -> Vec<Block> {
 
 fn with_the_rest(error: String, input: &str, known: &[AnswerRange]) -> String {
     let blocks = blocks(input);
-    let mut found = entries(&error);
+    let read_entries = |error: &str| -> Vec<Entry> {
+        entries(error)
+            .into_iter()
+            .map(|entry| Entry {
+                place: written(entry.place, &blocks),
+                text: entry.text,
+            })
+            .collect()
+    };
+    // The blocks that name each name, and the block of each rule.
+    let mut mentioned: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut rules: HashMap<&str, usize> = HashMap::new();
+    for (index, block) in blocks.iter().enumerate() {
+        for name in &block.mentions {
+            mentioned.entry(name).or_default().push(index);
+        }
+        if block.rule {
+            rules.entry(&block.names[0]).or_insert(index);
+        }
+    }
+    let mut found = read_entries(&error);
     let mut removed = vec![false; blocks.len()];
     // Errors before this one have had their blocks removed.
     let mut read = 0;
     for _ in 0..MAX_ROUNDS {
-        let mut progress = false;
+        let mut gone: Vec<usize> = Vec::new();
         for entry in &found[read..] {
-            let holds = |block: &Block| match &entry.place {
-                Place::Line(line) => block.lines.contains(&(line - 1)),
-                Place::Rule(rule) => block.names.contains(rule),
-                Place::Unknown => false,
+            let index = match &entry.place {
+                Place::Line(line) => blocks
+                    .iter()
+                    .position(|block| block.lines.contains(&line.saturating_sub(1))),
+                Place::Rule(rule) => rules.get(rule.as_str()).copied(),
+                Place::Unknown => None,
             };
-            if let Some(index) = blocks.iter().position(holds)
+            if let Some(index) = index
                 && !removed[index]
             {
                 removed[index] = true;
-                progress = true;
+                gone.push(index);
             }
         }
         read = found.len();
-        if !progress {
+        if gone.is_empty() {
             break;
         }
         // What needs a missing block would fail for that alone.
-        while let Some(index) = (0..blocks.len()).find(|&index| {
-            !removed[index]
-                && blocks.iter().zip(&removed).any(|(other, gone)| {
-                    *gone
-                        && other
-                            .names
-                            .iter()
-                            .any(|n| blocks[index].mentions.contains(n))
-                })
-        }) {
-            removed[index] = true;
+        while let Some(index) = gone.pop() {
+            for name in &blocks[index].names {
+                for &user in mentioned.get(name.as_str()).into_iter().flatten() {
+                    if !removed[user] {
+                        removed[user] = true;
+                        gone.push(user);
+                    }
+                }
+            }
         }
-        let gone = |line: usize| {
-            blocks
-                .iter()
-                .zip(&removed)
-                .any(|(block, gone)| *gone && block.lines.contains(&line))
-        };
+        let mut left_out = vec![false; input.lines().count()];
+        for (block, _) in blocks.iter().zip(&removed).filter(|(_, gone)| **gone) {
+            left_out[block.lines.clone()].fill(true);
+        }
         let rest: Vec<&str> = input
             .lines()
-            .enumerate()
-            .map(|(index, line)| if gone(index) { "" } else { line })
+            .zip(&left_out)
+            .map(|(line, gone)| if *gone { "" } else { line })
             .collect();
         if !blocks.iter().zip(&removed).any(|(_, gone)| !gone) {
             break;
@@ -185,7 +221,7 @@ fn with_the_rest(error: String, input: &str, known: &[AnswerRange]) -> String {
             break;
         };
         // An error with no place may come from what is left out.
-        let more = entries(&error).into_iter().filter(|entry| {
+        let more = read_entries(&error).into_iter().filter(|entry| {
             entry.place != Place::Unknown && !found.iter().any(|old| old.place == entry.place)
         });
         let more: Vec<Entry> = more.collect();
@@ -194,10 +230,9 @@ fn with_the_rest(error: String, input: &str, known: &[AnswerRange]) -> String {
     // In the order of the file.
     found.sort_by_key(|entry| match &entry.place {
         Place::Line(line) => *line,
-        Place::Rule(rule) => blocks
-            .iter()
-            .find(|block| block.names.contains(rule))
-            .map_or(usize::MAX, |block| block.lines.start + 1),
+        Place::Rule(rule) => rules
+            .get(rule.as_str())
+            .map_or(usize::MAX, |&index| blocks[index].lines.start + 1),
         Place::Unknown => usize::MAX,
     });
     let texts: Vec<String> = found.into_iter().map(|entry| entry.text).collect();
@@ -230,6 +265,21 @@ mod tests {
         // `half` bounds `x`; without it, `twice` would seem to overflow.
         let source = "half(x)\n  need x <= 10\n  return x / 2\n\ntwice(x)\n  need x <= 10\n  else -> half(x) * 2000000000\n\nlast(x)\n  need x <= 10\n  else -> twice(x) + 4000000000\n";
         assert_eq!(lines(source), ["line 3"]);
+    }
+
+    #[test]
+    fn rules_whose_names_end_in_a_number_are_told_apart() {
+        let source = "type T = a1 | b1\n\ntax_2024(x)\n  need x <= 10\n  else -> x * 4000000000\n\ntax_2025(x)\n  need x <= 10\n  else -> x * 3000000000\n\nk(t: T)\n  t is a1 -> 1\n  else -> 2\n";
+        assert_eq!(lines(source).len(), 2);
+    }
+
+    #[test]
+    fn a_long_chain_of_calls_is_left_out_at_once() {
+        let mut source: String = (0..3000)
+            .map(|k| format!("f{k}(x)\n  need x <= 10\n  else -> f{}(x)\n\n", k + 1))
+            .collect();
+        source += "f3000(x)\n  need x <= 10\n  return x\n";
+        assert_eq!(lines(&source), ["line 12003"]);
     }
 
     #[test]

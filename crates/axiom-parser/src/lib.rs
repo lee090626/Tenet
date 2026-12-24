@@ -110,8 +110,8 @@ pub(crate) fn parse_module_known(
         if let Some(expanded) =
             types::expand(input).map_err(|e| simple::show_source_line(e, input))?
         {
-            let (mut module, ranges) =
-                parse_module_known(&expanded.source, known).map_err(errors::distinct)?;
+            let (mut module, ranges) = parse_module_known(&expanded.source, known)
+                .map_err(|error| errors::distinct(error, input))?;
             for record in expanded.records {
                 let first = &record.fields[0].1;
                 for contract in module.contracts.iter_mut().filter(|c| &c.name == first) {
@@ -144,8 +144,8 @@ pub(crate) fn parse_module_known(
         if let Some(expanded) =
             repeat::expand(input).map_err(|e| simple::show_source_line(e, input))?
         {
-            let (mut module, ranges) =
-                parse_module_known(&expanded.source, known).map_err(errors::distinct)?;
+            let (mut module, ranges) = parse_module_known(&expanded.source, known)
+                .map_err(|error| errors::distinct(error, input))?;
             for (step, rule) in expanded.rules {
                 if let Some(contract) = module.contracts.iter_mut().find(|c| c.name == step) {
                     contract.repeat = Some(rule);
@@ -156,8 +156,8 @@ pub(crate) fn parse_module_known(
         if let Some(expanded) =
             lists::expand(input).map_err(|e| simple::show_source_line(e, input))?
         {
-            let (mut module, ranges) =
-                parse_module_known(&expanded.source, known).map_err(errors::distinct)?;
+            let (mut module, ranges) = parse_module_known(&expanded.source, known)
+                .map_err(|error| errors::distinct(error, input))?;
             for (core, rule) in expanded.rules {
                 if let Some(contract) = module.contracts.iter_mut().find(|c| c.name == core) {
                     contract.list = Some(rule);

@@ -146,5 +146,9 @@ fn check_takes_a_file_with_several_rules() {
             "{file}: {out}"
         );
     }
+    // A draft the project does not use has nothing to do with them.
+    std::fs::write(dir.join("draft.ax"), rules).unwrap();
+    let (ok, out) = axiom(&dir, &["check", "draft.ax"]);
+    assert!(ok && out.contains("contracts: 2"), "{out}");
     std::fs::remove_dir_all(dir).unwrap();
 }
