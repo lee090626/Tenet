@@ -5,26 +5,29 @@ on:
 jobs:
   lean:
     runs-on: ubuntu-latest
+    env: { DEBIAN_FRONTEND: noninteractive }
     strategy:
       fail-fast: false
       matrix:
         run:
-          - "sudo sysctl -w vm.overcommit_memory=1; lean diag/cases.lean"
-          - "sudo sysctl -w vm.max_map_count=1048576; lean diag/cases.lean"
-          - "lean diag/g13.lean"
-          - "lean diag/g5.lean"
-          - "strace -f -o tr lean diag/cases.lean; grep ENOMEM tr | head -20"
+          - "MIMALLOC_ARENA_RESERVE=65536 lean diag/cases.lean"
+          - "MIMALLOC_ARENA_EAGER_COMMIT=0 lean diag/cases.lean"
+          - "MIMALLOC_PURGE_DELAY=0 lean diag/cases.lean"
+          - "lean --tstack=1024 diag/cases.lean"
+          - "MIMALLOC_SHOW_STATS=1 MIMALLOC_VERBOSE=1 lean diag/cases.lean"
     steps:
       - uses: actions/checkout@v4
       - run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$(cat proofs/lean/lean-toolchain)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - run: |
+          sudo apt-get install -y -q gawk >/dev/null
           sysctl vm.max_map_count vm.overcommit_memory vm.overcommit_ratio
           nproc; free -m; lean --version
           set +e
-          (while sleep 1; do p=$(pgrep -nx lean) && echo "$(wc -l < /proc/$p/maps) maps $(grep -E 'VmSize|VmData|VmRSS' /proc/$p/status | tr -s '\n\t ' ' ')"; done > maps.txt) &
+          (while sleep 1; do p=$(pgrep -nx lean) && echo "$(wc -l < /proc/$p/maps) maps $(grep -E 'VmSize|VmData|VmRSS' /proc/$p/status | tr -s '\n\t ' ' ')"; cp /proc/$p/maps last.txt 2>/dev/null; done > maps.txt) &
           /usr/bin/time -v bash -c '${{ matrix.run }}' > out.txt 2> err.txt
           echo "exit $?"
           cut -c1-400 out.txt | head -60; echo ----; cut -c1-400 err.txt | head -60; free -m; sudo dmesg | tail -5
           echo MAPS; sort -n maps.txt | tail -3
+          awk '{split($1,a,"-"); s=strtonum("0x" a[2])-strtonum("0x" a[1]); k=int(s/1048576) "MB " $2 " " $6; c[k]++} END{for(k in c) print c[k], k}' last.txt | sort -k2 -rn | head -12
