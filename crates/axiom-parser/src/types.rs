@@ -1220,6 +1220,42 @@ struct RuleOut {
     choices: Vec<(String, ChoiceType)>,
 }
 
+/// The hidden needs that end a name line (`lists::rewrite_promises`) with
+/// each value of a type as its place, and each record field as its input.
+fn plain_needs(suffix: &str, locals: &[(String, Local)], types: &Types) -> String {
+    let Some((declared, needs)) = suffix.split_once(NEED_MARK.trim_end()) else {
+        return suffix.to_string();
+    };
+    let is_path = |c: char| is_word(c) || c == '.';
+    let mut out = format!("{declared}{}", NEED_MARK.trim_end());
+    let mut rest = needs;
+    while let Some(first) = rest.chars().next() {
+        let end = if first == '"' {
+            rest[1..].find('"').map_or(rest.len(), |at| at + 2)
+        } else if is_path(first) {
+            rest.find(|c| !is_path(c)).unwrap_or(rest.len())
+        } else {
+            first.len_utf8()
+        };
+        let (word, after) = rest.split_at(end);
+        let field = word.split_once('.').and_then(|(record, path)| {
+            locals.iter().find_map(|(name, local)| match local {
+                Local::Record(_, fields) if name == record => (fields.iter())
+                    .find(|(field, _, _)| field == path)
+                    .map(|(_, input, _)| input.clone()),
+                _ => None,
+            })
+        });
+        out += &match (types.value(word), field) {
+            (Some((_, place)), _) => place.to_string(),
+            (None, Some(input)) => input,
+            (None, None) => word.to_string(),
+        };
+        rest = after;
+    }
+    out
+}
+
 fn rule_block(
     block: &[String],
     first_line: usize,
@@ -1314,7 +1350,11 @@ fn rule_block(
     }
     let gap = if suffix.is_empty() { "" } else { " " };
     let mut out = vec![String::new(); block.len()];
-    out[0] = format!("{name}({}){gap}{suffix}{needs}", written.join(", "));
+    out[0] = format!(
+        "{name}({}){gap}{}{needs}",
+        written.join(", "),
+        plain_needs(suffix, &locals, types)
+    );
 
     let places = places_of(suffix);
     let rewrite = |text: &str, line: usize| rewrite(text, line, &locals, types, signatures, places);

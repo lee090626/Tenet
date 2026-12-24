@@ -448,6 +448,15 @@ fn rename_all(text: &str, names: &[(&str, String)]) -> String {
     out
 }
 
+/// `text` with each named value in place of its name.
+fn written_out(text: &str, values: &[(String, String)]) -> String {
+    let names: Vec<(&str, String)> = values
+        .iter()
+        .map(|(name, value)| (name.as_str(), format!("({value})")))
+        .collect();
+    rename_all(text, &names)
+}
+
 /// `source`, a promises file read as rules, with each call of a list rule
 /// (`rules`, by the name used here) written as a call of its core. What the
 /// rule needs of its lists goes to the promise's name line, so the promise is
@@ -460,13 +469,19 @@ pub(crate) fn rewrite_promises(
     for (start, end, head) in &top_blocks(&lines)? {
         let lists = list_names(&head.params);
         let mut needs: Vec<String> = Vec::new();
-        let values: Vec<String> = lines[start + 1..*end]
-            .iter()
-            .filter_map(|line| {
-                let (name, _) = strip_comment(line).split_once('=')?;
-                is_word_text(name.trim()).then(|| name.trim().to_string())
-            })
-            .collect();
+        // Named values of numbers alone, written out: neither the items of a
+        // list nor the name line can read a name.
+        let mut values: Vec<(String, String)> = Vec::new();
+        for line in &lines[start + 1..*end] {
+            let Some((name, value)) = strip_comment(line).split_once('=') else {
+                continue;
+            };
+            let name = name.trim();
+            if is_word_text(name) && !lists.iter().any(|list| mentions(value, list)) {
+                let value = written_out(value.trim(), &values);
+                values.push((name.to_string(), value));
+            }
+        }
         for (at, line) in lines.iter_mut().enumerate().take(*end).skip(start + 1) {
             for (name, rule) in rules {
                 *line = replace_calls(line, name, &mut |inner: &str| {
@@ -513,19 +528,16 @@ pub(crate) fn rewrite_promises(
                             let arg = if *list {
                                 arg.to_string()
                             } else {
-                                format!("({arg})")
+                                format!("({})", written_out(arg, &values))
                             };
                             (p.as_str(), arg)
                         })
                         .chain([(rule.length.as_str(), head.length.clone())])
                         .collect();
                     for need in &rule.needs {
-                        // The name line cannot read a list's total or a named value.
-                        let unread = rule.params.iter().zip(&args).any(|((p, list), arg)| {
-                            !list
-                                && mentions(need, p)
-                                && (lists.iter().any(|l| mentions(arg, l))
-                                    || values.iter().any(|v| mentions(arg, v)))
+                        // The name line cannot read a list's total.
+                        let unread = rule.params.iter().zip(&names).any(|((p, list), (_, arg))| {
+                            !list && mentions(need, p) && lists.iter().any(|l| mentions(arg, l))
                         });
                         if unread {
                             continue;
@@ -1321,6 +1333,24 @@ fn split(
         head.name,
         core_params.join(", ")
     );
+    // The lists, the numbers their items are computed with, and every number a
+    // `need` ties to one of those.
+    let mut used = lists.clone();
+    loop {
+        let more: Vec<&str> = (scalars.iter().copied())
+            .filter(|scalar| {
+                !used.contains(scalar)
+                    && (sums.iter().any(|(_, inner)| mentions(inner, scalar))
+                        || item_needs.iter().any(|need| {
+                            mentions(need, scalar) && used.iter().any(|name| mentions(need, name))
+                        }))
+            })
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        used.extend(more);
+    }
     Ok((
         item_source,
         core,
@@ -1351,18 +1381,7 @@ fn split(
                 .collect(),
             needs: item_needs
                 .iter()
-                .filter(|need| {
-                    // Of the numbers, only those its items are computed with.
-                    lists.iter().any(|l| mentions(need, l))
-                        || scalars.iter().any(|scalar| {
-                            mentions(need, scalar)
-                                && (sums.iter().any(|(_, inner)| mentions(inner, scalar))
-                                    || item_needs.iter().any(|other| {
-                                        mentions(other, scalar)
-                                            && lists.iter().any(|l| mentions(other, l))
-                                    }))
-                        })
-                })
+                .filter(|need| used.iter().any(|name| mentions(need, name)))
                 .filter_map(|need| need.strip_prefix("need "))
                 .map(String::from)
                 .collect(),

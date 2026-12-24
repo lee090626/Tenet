@@ -686,6 +686,52 @@ promise next_rate(x[n], r)
         promises,
     );
     assert_eq!(sorted(&text)[1], ["three_times"], "{text}");
+    // A limit through another input, and named values for numbers.
+    let (ok, text) = checked(
+        "item-number-through",
+        "\
+type Tier = basic | silver | gold
+
+type Deal
+  rate
+  cap
+
+cart(prices[n], rate, cap)
+  need n <= 10
+  need prices <= 100
+  need rate <= cap
+  need cap <= 3
+  else -> sum(prices * rate)
+
+tiered(prices[n], tier: Tier)
+  need n <= 10
+  need prices <= 100
+  need tier is not basic or prices <= 50
+  tier is gold -> sum(prices)
+  else -> sum(prices) * 2
+",
+        "from rules: cart, tiered, Tier, Deal
+
+promise through(x[n], r, c)
+  cart(x, r, c) <= sum(x) * 3
+
+promise named(x[n], a)
+  need a <= 1
+  one = a + 1
+  two = one
+  cart(x, two, 3) <= sum(x) * 2
+
+promise fields(x[n], d: Deal)
+  cart(x, d.rate, d.cap) <= sum(x) * 3
+
+promise of_gold(x[n])
+  tiered(x, gold) <= sum(x)
+
+promise of_basic(x[n])
+  tiered(x, basic) <= 2000
+",
+    );
+    assert!(ok, "{text}");
     let (ok, text) = checked(
         "item-number-shown",
         rules,
