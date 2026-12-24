@@ -58,43 +58,27 @@ fn replace_calls(
     f: &str,
     with: &mut dyn FnMut(&str) -> Result<String, String>,
 ) -> Result<String, String> {
-    // Odd pieces of `split('"')` are quoted text and stay as written.
-    let mut out = String::new();
-    for (i, piece) in text.split('"').enumerate() {
-        if i > 0 {
-            out.push('"');
-        }
-        if i % 2 == 1 {
-            out += piece;
-        } else {
-            out += &replace_unquoted(piece, f, with)?;
-        }
-    }
-    Ok(out)
-}
-
-fn replace_unquoted(
-    text: &str,
-    f: &str,
-    with: &mut dyn FnMut(&str) -> Result<String, String>,
-) -> Result<String, String> {
     let open = format!("{f}(");
     let mut out = String::new();
     let mut rest = text;
+    let mut quoted = false;
     while let Some(at) = rest.find(&open) {
         let before = &rest[..at];
-        if before.chars().next_back().is_some_and(is_word) {
-            out += &rest[..at + open.len()];
-            rest = &rest[at + open.len()..];
+        quoted ^= before.matches('"').count() % 2 == 1;
+        let inner_start = at + open.len();
+        if quoted || before.chars().next_back().is_some_and(is_word) {
+            out += &rest[..inner_start];
+            rest = &rest[inner_start..];
             continue;
         }
-        let inner_start = at + open.len();
         let mut depth = 1;
+        let mut in_text = false;
         let mut end = None;
         for (i, c) in rest[inner_start..].char_indices() {
             match c {
-                '(' => depth += 1,
-                ')' => {
+                '"' => in_text = !in_text,
+                '(' if !in_text => depth += 1,
+                ')' if !in_text => {
                     depth -= 1;
                     if depth == 0 {
                         end = Some(inner_start + i);
@@ -1146,6 +1130,22 @@ fn split(
         .enumerate()
         .map(|(k, (fold, _))| format!("{}{}", fold.word(), k + 1))
         .collect();
+    // The core reads these names: a value of the same name would replace them.
+    for (offset, raw) in block.iter().enumerate().skip(1) {
+        if let Some((name, _)) = crate::simple::named_value(strip_comment(raw).trim())
+            && (name == length || results.iter().any(|result| result == name))
+        {
+            let what = if name == length {
+                "the length of the lists"
+            } else {
+                "used for a list result"
+            };
+            return Err(format!(
+                "line {}: `{name}` is {what}; give the value another name",
+                first_line + offset
+            ));
+        }
+    }
     if let Some(clash) = results.iter().find(|s| taken.contains(s)) {
         return Err(format!(
             "line {first_line}: `{clash}` is used for a list result; give the input another name"
@@ -1409,6 +1409,19 @@ mod tests {
             Ok("S".into())
         });
         assert_eq!(out.unwrap(), "\"sum(prices) is big\" + S");
+    }
+
+    #[test]
+    fn a_named_value_cannot_take_the_name_of_the_length_or_a_total() {
+        for (line, what) in [
+            ("n = 0", "`n` is the length of the lists"),
+            ("sum1 = 0", "`sum1` is used for a list result"),
+        ] {
+            let e = error(&format!(
+                "total(p[n])\n  need n <= 5\n  need p <= 10\n  {line}\n  else -> sum(p) + count(p)\n"
+            ));
+            assert!(e.contains("line 4: ") && e.contains(what), "{e}");
+        }
     }
 
     #[test]

@@ -692,6 +692,14 @@ promise next_rate(x[n], r)
         "\
 type Tier = basic | silver | gold
 
+type Pay = \"gold (card\" | \"cash, only\"
+
+paid(prices[n], p: Pay)
+  need n <= 10
+  need prices <= 100
+  p is \"gold (card\" -> sum(prices)
+  else -> sum(prices) * 2
+
 type Deal
   rate
   cap
@@ -710,7 +718,10 @@ tiered(prices[n], tier: Tier)
   tier is gold -> sum(prices)
   else -> sum(prices) * 2
 ",
-        "from rules: cart, tiered, Tier, Deal
+        "from rules: cart, tiered, paid, Tier, Deal, Pay
+
+promise quoted(x[n])
+  paid(x, \"gold (card\") <= sum(x) and paid(x, \"cash, only\") is sum(x) * 2
 
 promise through(x[n], r, c)
   cart(x, r, c) <= sum(x) * 3
@@ -732,6 +743,18 @@ promise of_basic(x[n])
 ",
     );
     assert!(ok, "{text}");
+    // Written out, the last value would have 2^40 parts.
+    let doubled: String = (1..40)
+        .map(|k| format!("  v{k} = v{0} + v{0}\n", k - 1))
+        .collect();
+    let (ok, text) = checked(
+        "item-number-doubled",
+        rules,
+        &format!(
+            "from rules: cart\n\npromise p(x[n], a)\n  need a <= 0\n  v0 = a\n{doubled}  cart(x, v39) <= sum(x) * 3\n"
+        ),
+    );
+    assert!(!ok && text.contains("may go outside"), "{text}");
     let (ok, text) = checked(
         "item-number-shown",
         rules,
@@ -842,6 +865,10 @@ fn a_promise_that_cannot_be_read_says_what_to_write() {
         (
             "from rules: best\n\npromise p(w[n])\n  w <= best(w)\n",
             "it is about each item of a list; compare one number, like `max(prices) <= 100`",
+        ),
+        (
+            "from rules: best\n\npromise p(w[n])\n  need n >= 1\n  n = 0\n  best(w) <= n\n",
+            "line 5: `n` is the length of the lists",
         ),
         (
             "from rules: best\n\npromise p(w[n], a)\n  best(a) <= sum(w)\n",

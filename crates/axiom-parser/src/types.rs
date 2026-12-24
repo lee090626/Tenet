@@ -1886,9 +1886,12 @@ fn check_calls(
         let callee: String = chars[start..i].iter().collect();
         // Split the arguments at top-level commas.
         let mut depth = 0;
+        let mut quoted = false;
         let mut args = vec![String::new()];
         for &c in &chars[i + 1..] {
+            quoted ^= c == '"';
             match c {
+                _ if quoted => {}
                 '(' => depth += 1,
                 ')' if depth == 0 => break,
                 ')' => depth -= 1,
