@@ -448,6 +448,9 @@ fn rename_all(text: &str, names: &[(&str, String)]) -> String {
     out
 }
 
+/// The longest named value, in bytes, written out for the items of a list.
+const LONGEST_VALUE: usize = 10_000;
+
 /// `text` with each named value in place of its name.
 fn written_out(text: &str, values: &[(String, String)]) -> String {
     let names: Vec<(&str, String)> = values
@@ -479,7 +482,10 @@ pub(crate) fn rewrite_promises(
             let name = name.trim();
             if is_word_text(name) && !lists.iter().any(|list| mentions(value, list)) {
                 let value = written_out(value.trim(), &values);
-                values.push((name.to_string(), value));
+                // Each line may double the one before it.
+                if value.len() <= LONGEST_VALUE {
+                    values.push((name.to_string(), value));
+                }
             }
         }
         for (at, line) in lines.iter_mut().enumerate().take(*end).skip(start + 1) {
