@@ -810,7 +810,8 @@ The condition compares single numbers: `sum(...)`, `min(...)`, `max(...)`,
 
 **Rules that repeat or call themselves.** The proof knows the rule's own
 `promise` lines and one step. So compare a number of steps with one more, not
-with any larger number; the first says the second too:
+with any larger number. When each year is at least the one before it, every
+later year is too:
 
 <!-- fragment -->
 ```
