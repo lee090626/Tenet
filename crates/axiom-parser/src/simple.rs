@@ -424,7 +424,7 @@ pub fn translate_with_decimals(source: &str) -> Result<(String, Decimals), Strin
                         }
                         Top::Header(whole) => {
                             let header = header(whole, line_no)?;
-                            out[index] = header.text;
+                            out[index] = header.text.clone() + &header.hidden_needs(line_no)?;
                             if header.decimals > 0 {
                                 decimals.rules.push((header.rule.clone(), header.decimals));
                             }
@@ -2048,10 +2048,34 @@ pub fn strip_comment(line: &str) -> &str {
 struct Header {
     rule: String,
     text: String,
+    /// Hidden conditions, as `need` lines state them.
+    needs: Vec<String>,
     signed: bool,
     wide: bool,
     decimals: u32,
     lists: Vec<(String, usize)>,
+}
+
+impl Header {
+    fn hidden_needs(&self, line_no: usize) -> Result<String, String> {
+        let ctx = Ctx {
+            signed: self.signed,
+            decimals: self.decimals,
+            lists: &self.lists,
+        };
+        let mut out = String::new();
+        for need in &self.needs {
+            let need = need.trim();
+            // With decimals they limit a choice's place, which has none.
+            let need = if self.decimals > 0 {
+                need.to_string()
+            } else {
+                expression(need, line_no, &ctx)?
+            };
+            out += &format!(" requires {need};");
+        }
+        Ok(out)
+    }
 }
 
 /// Parses `name(a, b)`, `name(prices[3])`, `name(a, b) can be negative`, and
@@ -2065,10 +2089,6 @@ fn header(line: &str, line_no: usize) -> Result<Header, String> {
         ),
         None => (line, Vec::new()),
     };
-    let needs: String = needs
-        .iter()
-        .map(|n| format!(" requires {};", n.trim()))
-        .collect();
     let (line, decimals) = strip_decimals(line, line_no)?;
     let (line, wide) = match line.strip_suffix("with big numbers") {
         Some(rest) => (rest.trim_end(), true),
@@ -2111,10 +2131,8 @@ fn header(line: &str, line_no: usize) -> Result<Header, String> {
     }
     Ok(Header {
         rule: name.to_string(),
-        text: format!(
-            "export contract {name}({}) -> {ty} {{{needs}",
-            typed.join(", ")
-        ),
+        text: format!("export contract {name}({}) -> {ty} {{", typed.join(", ")),
+        needs: needs.into_iter().map(String::from).collect(),
         signed,
         wide,
         decimals,

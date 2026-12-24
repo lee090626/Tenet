@@ -502,6 +502,9 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
     let mut added_types: Vec<String> = Vec::new();
     let mut known: Vec<AnswerRange> = Vec::new();
     // Imported list rules, by the name this file uses (see `lists::rewrite_imported`).
+    // A promises file read as rules: it may name every kind of rule.
+    let promises = crate::promises::reads_as_promises(source);
+    let mut named_lists = std::collections::BTreeMap::new();
     let mut imported_callees: std::collections::BTreeMap<String, crate::lists::Callee> =
         std::collections::BTreeMap::new();
     for line in &mut lines {
@@ -535,8 +538,47 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
         };
         let other_callees =
             crate::lists::callees(&other).map_err(|error| format!("{}: {error}", file.trim()))?;
-        let items = import_items(names);
+        let (file, mut items) = (file.trim().to_string(), import_items(names));
+        if promises {
+            let mut rules =
+                crate::lists::named(&other).map_err(|error| format!("{file}: {error}"))?;
+            for (name, local) in items.clone() {
+                let Some(mut rule) = rules.remove(&name) else {
+                    continue;
+                };
+                // The rules its totals call come too, by a name of their own.
+                for used in rule.calls() {
+                    let here = match items.iter().find(|(name, _)| *name == used) {
+                        Some((_, here)) => here.clone(),
+                        None if ranges.iter().any(|(rule, _, _)| *rule == used) => {
+                            let here = format!("{local}__{used}");
+                            items.push((used.clone(), here.clone()));
+                            here
+                        }
+                        None => {
+                            return Err(format!(
+                                "`{name}` uses `{used}` on the items of its lists; a promise about it needs `{used}` to answer one number, in the same file"
+                            ));
+                        }
+                    };
+                    rule.call_as(&used, &here);
+                }
+                named_lists.insert(local, rule);
+            }
+            let names: Vec<String> = (items.iter())
+                .map(|(name, local)| format!("{name} as {local}"))
+                .collect();
+            *line = format!("from {file}: {}", names.join(", "));
+        }
         for (name, local) in &items {
+            // What a rule that repeats or calls itself answers, for a promise.
+            let part = |suffix: &str| {
+                let part = format!("{name}__{suffix}");
+                ranges.iter().find(|(rule, _, _)| *rule == part)
+            };
+            if let (Some(start), Some(step)) = (part("start"), part("step")) {
+                known.push((local.clone(), start.1.min(step.1), start.2.max(step.2)));
+            }
             if let Some(callee) = other_callees.get(name) {
                 imported_callees.insert(local.clone(), callee.clone());
             }
@@ -641,6 +683,18 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
             } else {
                 String::new()
             };
+            // A promise calls the core of a list rule (`lists::rewrite_promises`).
+            let (local, params) = match named_lists.get(local) {
+                Some(list) => {
+                    let inputs = list.core_inputs().into_iter().enumerate();
+                    let params = inputs.map(|(k, place)| {
+                        let own = place.and_then(|place| params.get(place)?.split_once(": "));
+                        own.map_or(format!("v{k}"), |(_, ty)| format!("v{k}: {ty}"))
+                    });
+                    (format!("{local}__core"), params.collect())
+                }
+                None => (local.clone(), params),
+            };
             let mut sig = format!("{FROM_MARK}{local}({}){decimals}", params.join(", "));
             match answer
                 .as_deref()
@@ -674,11 +728,13 @@ fn imported<B: Clone + PartialEq + Eq + Hash>(
         };
     }
     chain.pop();
-    if added.is_empty() && imported_callees.is_empty() {
+    if added.is_empty() && imported_callees.is_empty() && named_lists.is_empty() {
         return Ok((source.to_string(), known));
     }
     let mut body = lines.join("\n");
-    if !imported_callees.is_empty() {
+    if !named_lists.is_empty() {
+        body = crate::lists::rewrite_promises(&body, &named_lists)?;
+    } else if !imported_callees.is_empty() {
         body = crate::lists::rewrite_imported(&body, &imported_callees)?;
     }
     if added.is_empty() {
@@ -1164,6 +1220,42 @@ struct RuleOut {
     choices: Vec<(String, ChoiceType)>,
 }
 
+/// The hidden needs that end a name line (`lists::rewrite_promises`) with
+/// each value of a type as its place, and each record field as its input.
+fn plain_needs(suffix: &str, locals: &[(String, Local)], types: &Types) -> String {
+    let Some((declared, needs)) = suffix.split_once(NEED_MARK.trim_end()) else {
+        return suffix.to_string();
+    };
+    let is_path = |c: char| is_word(c) || c == '.';
+    let mut out = format!("{declared}{}", NEED_MARK.trim_end());
+    let mut rest = needs;
+    while let Some(first) = rest.chars().next() {
+        let end = if first == '"' {
+            rest[1..].find('"').map_or(rest.len(), |at| at + 2)
+        } else if is_path(first) {
+            rest.find(|c| !is_path(c)).unwrap_or(rest.len())
+        } else {
+            first.len_utf8()
+        };
+        let (word, after) = rest.split_at(end);
+        let field = word.split_once('.').and_then(|(record, path)| {
+            locals.iter().find_map(|(name, local)| match local {
+                Local::Record(_, fields) if name == record => (fields.iter())
+                    .find(|(field, _, _)| field == path)
+                    .map(|(_, input, _)| input.clone()),
+                _ => None,
+            })
+        });
+        out += &match (types.value(word), field) {
+            (Some((_, place)), _) => place.to_string(),
+            (None, Some(input)) => input,
+            (None, None) => word.to_string(),
+        };
+        rest = after;
+    }
+    out
+}
+
 fn rule_block(
     block: &[String],
     first_line: usize,
@@ -1258,7 +1350,11 @@ fn rule_block(
     }
     let gap = if suffix.is_empty() { "" } else { " " };
     let mut out = vec![String::new(); block.len()];
-    out[0] = format!("{name}({}){gap}{suffix}{needs}", written.join(", "));
+    out[0] = format!(
+        "{name}({}){gap}{}{needs}",
+        written.join(", "),
+        plain_needs(suffix, &locals, types)
+    );
 
     let places = places_of(suffix);
     let rewrite = |text: &str, line: usize| rewrite(text, line, &locals, types, signatures, places);
@@ -1790,9 +1886,12 @@ fn check_calls(
         let callee: String = chars[start..i].iter().collect();
         // Split the arguments at top-level commas.
         let mut depth = 0;
+        let mut quoted = false;
         let mut args = vec![String::new()];
         for &c in &chars[i + 1..] {
+            quoted ^= c == '"';
             match c {
+                _ if quoted => {}
                 '(' => depth += 1,
                 ')' if depth == 0 => break,
                 ')' => depth -= 1,

@@ -72,7 +72,7 @@ fn decide_all(tag: &str, rules: &str, file: &str) {
     std::thread::scope(|scope| {
         for promise in &promises {
             scope.spawn(move || {
-                let outcome = check(&promise.contract, 60_000).unwrap();
+                let outcome = check(&promise.contract, &promise.parts, 60_000).unwrap();
                 let name = &promise.name;
                 if name.starts_with("holds_") {
                     assert_eq!(outcome, Outcome::Holds, "{name}");
@@ -351,12 +351,545 @@ fn a_minus_in_an_input_is_checked_where_the_rule_would_refuse_it() {
     assert!(ok && text.contains("promise holds: p"), "{text}");
 }
 
+/// Which promises of `text`, what `tenet check` printed, hold, are broken, or
+/// have another problem.
+fn sorted(text: &str) -> [Vec<&str>; 3] {
+    let mut found = [Vec::new(), Vec::new(), Vec::new()];
+    for line in text.lines() {
+        if let Some(name) = line.strip_prefix("promise holds: ") {
+            found[0].push(name);
+        } else if let Some((_, rest)) = line.split_once(": promise ") {
+            let name = rest.split([' ', ':']).next().unwrap();
+            found[if rest.ends_with("is broken") { 1 } else { 2 }].push(name);
+        }
+    }
+    found
+}
+
+const REPEATS: &str = "\
+grow(money, rate, years)
+  need money <= 1000000
+  need rate <= 20
+  need years <= 30
+  start -> money
+  repeat years
+  value + value * rate / 100 > 100000000 -> 100000000
+  else -> value + value * rate / 100
+  promise answer >= money
+  promise answer <= 100000000
+
+tri(n)
+  need n <= 1000
+  n is 0 -> 0
+  else -> tri(n - 1) + n
+  promise answer <= n * 1000
+  promise answer <= 1000000
+
+late(money, days)
+  need money <= 1000
+  need days <= 9
+  start -> money
+  repeat days
+  else -> min(value + days, 2000)
+  promise answer <= 2000
+";
+
 #[test]
-fn rules_that_repeat_are_refused_not_skipped() {
-    let rules = "grow(start, years)\n  need start <= 1000\n  need years <= 10\n  value = start\n  repeat years: value + 1\n  promise answer <= 2000\n";
-    let promises = "from rules: grow\n\npromise p(start, years)\n  grow(start, years) >= start\n";
-    let (ok, text) = checked("repeat", rules, promises);
-    assert!(!ok && !text.contains("promise holds"), "{text}");
+fn promises_cover_rules_that_repeat_or_call_themselves() {
+    let promises = "from rules: grow as g, tri, late
+
+promise never_less(m, r, y)
+  g(m, r, y) >= m
+
+promise more_each_year(m, r, y)
+  need y <= 29
+  g(m, r, y) <= g(m, r, y + 1)
+
+promise next_tri(n)
+  need n <= 999
+  tri(n + 1) is tri(n) + n + 1
+
+promise same_input(m, r, y, z)
+  need y is z
+  g(m, r, y) is g(m, r, z)
+
+promise inner_first(m, r)
+  now = g(m, r, 0)
+  now is m and g(now, r, 1) >= m
+
+promise wrong_flat(m, r, y)
+  need m <= 1000000
+  g(m, r, y) <= m + 500000
+
+promise wrong_tri(n)
+  tri(n) is not 5050
+
+# Its step reads the count: 1 more day changes every step.
+promise wrong_late(m, d)
+  need m <= 1000
+  need d <= 8
+  late(m, d + 1) <= late(m, d) + d + 1
+
+promise below_zero(m, r, y, z)
+  g(m, r, y - z) >= m
+
+promise too_far(m, r, y, z)
+  need y <= z
+  g(m, r, y) <= g(m, r, z)
+";
+    let (ok, text) = checked("repeat", REPEATS, promises);
+    let [holds, broken, other] = sorted(&text);
+    let expected = [
+        "never_less",
+        "more_each_year",
+        "next_tri",
+        "same_input",
+        "inner_first",
+    ];
+    assert_eq!(holds, expected, "{text}");
+    assert_eq!(broken, ["wrong_flat", "wrong_tri", "wrong_late"], "{text}");
+    assert_eq!(other, ["below_zero", "too_far"], "{text}");
+    assert!(
+        !ok && text.contains("  for n=100\n  tri(100) is 5050\n"),
+        "{text}"
+    );
+    assert!(text.contains("compare `n` with `n + 1`"), "{text}");
+}
+
+const LISTS: &str = "\
+fee(a)
+  need a <= 4000
+  else -> a / 10
+
+cart(prices[n], tier)
+  need prices <= 1000
+  need n <= 20
+  need tier <= 2
+  total = sum(prices)
+  total >= 10000 -> total - total * tier / 100
+  else -> total
+
+best(prices[n])
+  need prices <= 1000
+  need n >= 1
+  need n <= 30
+  else -> max(prices)
+
+fees(prices[n])
+  need n <= 50
+  need prices <= 4000
+  else -> sum(min(fee(prices), 500))
+
+order(prices[n], qty[n])
+  need n <= 50
+  need prices <= 4000
+  need qty <= 10
+  else -> sum(prices * qty)
+
+shares(w[n], total)
+  need n >= 1
+  need n <= 10
+  need w >= 1 and w <= 100
+  need total <= 1000
+  else -> total * w / sum(w)
+";
+
+#[test]
+fn promises_cover_lists_of_any_length() {
+    let promises = "from rules: cart, best, fees, order as o
+
+promise higher_tier(prices[n], low, high)
+  need low <= high
+  cart(prices, high) <= cart(prices, low)
+
+promise at_most_total(prices[n], tier)
+  cart(prices, tier) <= sum(prices)
+
+# Item by item: neither total alone says so.
+promise fees_small(prices[n])
+  fees(prices) <= sum(prices)
+
+promise ten_each(a[n], q[n])
+  o(a, q) <= sum(a) * 10
+
+promise best_in_cart(prices[n])
+  best(prices) <= cart(prices, 0)
+
+promise not_above_best(prices[n])
+  sum(prices) <= count(prices) * best(prices)
+
+promise wrong_best(prices[n])
+  best(prices) < 777
+
+promise wrong_nine(a[n], q[n])
+  o(a, q) <= sum(a) * 9
+
+promise below_zero(a[n], b[n])
+  sum(a - b) <= 100000 and o(a, b) >= 0
+";
+    let (ok, text) = checked("lists", LISTS, promises);
+    let [holds, broken, other] = sorted(&text);
+    let expected = [
+        "higher_tier",
+        "at_most_total",
+        "fees_small",
+        "ten_each",
+        "best_in_cart",
+        "not_above_best",
+    ];
+    assert_eq!(holds, expected, "{text}");
+    assert_eq!(broken, ["wrong_best", "wrong_nine"], "{text}");
+    assert_eq!(other, ["below_zero"], "{text}");
+    assert!(
+        !ok && text.contains("  for prices=[777]\n  best(prices) is 777\n"),
+        "{text}"
+    );
+    assert!(text.contains("  for a=[1], q=[10]\n"), "{text}");
+}
+
+#[test]
+fn a_promise_over_lists_covers_what_the_rules_start_to_accept() {
+    let promises = "from rules: cart\n\npromise small(prices[n], tier)\n  cart(prices, tier) <= 20000 and cart(prices, tier) <= sum(prices)\n";
+    let changes = [
+        ("", ""),
+        (
+            "prices <= 1000\n  need n <= 20",
+            "prices <= 1001\n  need n <= 20",
+        ),
+        (
+            "prices <= 1000\n  need n <= 20",
+            "prices <= 1000\n  need n <= 21",
+        ),
+        (
+            "tier <= 2\n  total = sum(prices)",
+            "tier <= 3\n  total = sum(prices)\n  tier is 3 -> total + 1",
+        ),
+    ];
+    for (index, (from, to)) in changes.into_iter().enumerate() {
+        let rules = LISTS.replace(from, if from.is_empty() { from } else { to });
+        let (ok, text) = checked(&format!("list-wider-{index}"), &rules, promises);
+        assert_eq!(ok, index == 0, "{text}");
+        assert_eq!(text.contains("is broken"), index > 0, "{text}");
+    }
+}
+
+#[test]
+fn promises_cover_decimals_and_negative_and_big_lists() {
+    let rules = "\
+tax(price, rate) with 2 decimals
+  need price <= 10000
+  need rate <= 20
+  else -> price * rate / 100
+
+debt(a[n], cap) can be negative
+  need a >= -100 and a <= 100
+  need cap <= 50 and cap >= -50
+  need n <= 9
+  sum(a) > cap -> cap
+  else -> sum(a)
+
+huge(a[n]) with big numbers
+  need a <= 1000000000000
+  need n <= 1000
+  else -> sum(a)
+";
+    let promises = "from rules: tax, debt, huge
+
+promise tax_fits(p, r) with 2 decimals
+  tax(p, r) <= p
+
+promise wrong_tax(p) with 2 decimals
+  tax(p, 10) <= 100.25
+
+promise capped(a[n], c) can be negative
+  debt(a, c) <= c
+
+promise wrong_debt(a[n], c) can be negative
+  debt(a, c) > -555
+
+promise huge_fits(a[n]) with big numbers
+  huge(a) <= 1000000000000000
+
+promise wrong_huge(a[n]) with big numbers
+  huge(a) <= 5000000000000
+";
+    let (ok, text) = checked("numbers", rules, promises);
+    let [holds, broken, other] = sorted(&text);
+    assert_eq!(holds, ["tax_fits", "capped", "huge_fits"], "{text}");
+    assert_eq!(broken, ["wrong_tax", "wrong_debt", "wrong_huge"], "{text}");
+    assert!(!ok && other.is_empty(), "{text}");
+    assert!(text.contains("tax(1002.60, 10.00) is 100.26"), "{text}");
+}
+
+#[test]
+fn a_count_below_zero_repeats_nothing() {
+    let rules = "\
+counter(years) can be negative
+  need years >= -5
+  need years <= 10
+  start -> 0
+  repeat years
+  value >= 100 -> 100
+  else -> value + 1
+  promise answer >= 0
+  promise answer <= 100
+";
+    let promises = "from rules: counter
+
+promise at_least_one(years) can be negative
+  need years is not 0
+  counter(years) >= 1
+
+promise none_below_zero(years) can be negative
+  need years <= 0
+  counter(years) is 0
+
+promise one_more(years) can be negative
+  need years >= 0
+  need years <= 9
+  counter(years + 1) <= counter(years) + 1
+
+promise always_more(years) can be negative
+  need years <= 9
+  counter(years + 1) > counter(years)
+";
+    let (_, text) = checked("below-zero", rules, promises);
+    let [holds, broken, other] = sorted(&text);
+    assert_eq!(holds, ["none_below_zero", "one_more"], "{text}");
+    assert_eq!(broken, ["at_least_one", "always_more"], "{text}");
+    assert!(other.is_empty(), "{text}");
+}
+
+#[test]
+fn a_promise_covers_the_numbers_a_list_rule_uses_on_each_item() {
+    let rules = "\
+cart(prices[n], rate)
+  need n <= 10
+  need prices <= 100
+  need rate <= 3
+  else -> sum(prices * rate)
+";
+    let promises = "from rules: cart
+
+promise three_times(x[n], r)
+  cart(x, r) <= sum(x) * 3
+
+promise next_rate(x[n], r)
+  cart(x, r) <= cart(x, r + 1)
+";
+    let (ok, text) = checked("item-number", rules, promises);
+    assert!(ok, "{text}");
+    // The rule starts to accept rate 4, and the promise covers it.
+    let (_, text) = checked(
+        "item-number-wider",
+        &rules.replace("rate <= 3", "rate <= 4"),
+        promises,
+    );
+    assert_eq!(sorted(&text)[1], ["three_times"], "{text}");
+    // A limit through another input, and named values for numbers.
+    let (ok, text) = checked(
+        "item-number-through",
+        "\
+type Tier = basic | silver | gold
+
+type Pay = \"gold (card\" | \"cash, only\"
+
+paid(prices[n], p: Pay)
+  need n <= 10
+  need prices <= 100
+  p is \"gold (card\" -> sum(prices)
+  else -> sum(prices) * 2
+
+type Deal
+  rate
+  cap
+
+cart(prices[n], rate, cap)
+  need n <= 10
+  need prices <= 100
+  need rate <= cap
+  need cap <= 3
+  else -> sum(prices * rate)
+
+tiered(prices[n], tier: Tier)
+  need n <= 10
+  need prices <= 100
+  need tier is not basic or prices <= 50
+  tier is gold -> sum(prices)
+  else -> sum(prices) * 2
+",
+        "from rules: cart, tiered, paid, Tier, Deal, Pay
+
+promise quoted(x[n])
+  paid(x, \"gold (card\") <= sum(x) and paid(x, \"cash, only\") is sum(x) * 2
+
+promise through(x[n], r, c)
+  cart(x, r, c) <= sum(x) * 3
+
+promise named(x[n], a)
+  need a <= 1
+  one = a + 1
+  two = one
+  cart(x, two, 3) <= sum(x) * 2
+
+promise fields(x[n], d: Deal)
+  cart(x, d.rate, d.cap) <= sum(x) * 3
+
+promise of_gold(x[n])
+  tiered(x, gold) <= sum(x)
+
+promise of_basic(x[n])
+  tiered(x, basic) <= 2000
+",
+    );
+    assert!(ok, "{text}");
+    // Written out, the last value would have 2^40 parts.
+    let doubled: String = (1..40)
+        .map(|k| format!("  v{k} = v{0} + v{0}\n", k - 1))
+        .collect();
+    let (ok, text) = checked(
+        "item-number-doubled",
+        rules,
+        &format!(
+            "from rules: cart\n\npromise p(x[n], a)\n  need a <= 0\n  v0 = a\n{doubled}  cart(x, v39) <= sum(x) * 3\n"
+        ),
+    );
+    assert!(!ok && text.contains("may go outside"), "{text}");
+    let (ok, text) = checked(
+        "item-number-shown",
+        rules,
+        "from rules: cart\n\npromise p(x[n], r)\n  cart(x, r) <= sum(x * 100000000)\n",
+    );
+    let (_, error) = text.split_once("error: ").unwrap();
+    assert!(!ok && !error.contains("__"), "{text}");
+}
+
+#[test]
+fn promises_cover_list_rules_that_take_a_type() {
+    let rules = "\
+type Size = small | large
+
+type Color = red | green | blue
+
+type Order
+  price
+  size: Size
+
+total(p[n], size: Size)
+  need n <= 5
+  need p <= 10
+  size is large -> sum(p) + 1
+  else -> sum(p)
+
+cost(s: Size, k)
+  need k <= 4
+  s is large -> k
+  else -> 1
+
+many(s[n]: Size, k)
+  need n <= 5
+  need k <= 4
+  else -> sum(min(cost(s, k), 4))
+
+kind(p[n])
+  need n <= 5
+  need p <= 10
+  sum(p) >= 20 -> large
+  else -> small
+
+rec(p[n], o: Order)
+  need n <= 5
+  need p <= 10
+  need o.price <= 10
+  else -> sum(p) + o.price
+";
+    let promises = "from rules: total, cost, many, kind, Size
+
+promise by_size(x[n], s: Size)
+  total(x, s) <= sum(x) + 1
+
+promise large_adds_one(x[n])
+  total(x, large) is sum(x) + 1
+
+promise cost_fits(s: Size, k)
+  cost(s, k) <= 4
+
+promise many_fit(x[n]: Size, k)
+  many(x, k) <= 20
+
+promise large_from_20(x[n])
+  need sum(x) >= 20
+  kind(x) is large
+
+promise wrong_size(x[n], s: Size)
+  total(x, s) <= sum(x)
+
+promise wrong_many(x[n]: Size, k)
+  many(x, k) <= 19
+";
+    let (_, text) = checked("types", rules, promises);
+    let [holds, broken, other] = sorted(&text);
+    let expected = [
+        "by_size",
+        "large_adds_one",
+        "cost_fits",
+        "many_fit",
+        "large_from_20",
+    ];
+    assert_eq!(holds, expected, "{text}");
+    assert_eq!(broken, ["wrong_size", "wrong_many"], "{text}");
+    assert!(other.is_empty(), "{text}");
+    for (promise, expected) in [
+        (
+            "from rules: total, Color\n\npromise p(x[n], s: Color)\n  total(x, s) <= 99\n",
+            "`total` takes a `Size` as input 1, got a `Color`",
+        ),
+        (
+            "from rules: rec, Order\n\npromise p(x[n], o: Order)\n  rec(x, o) <= 60\n",
+            "`rec` takes a list and a record",
+        ),
+    ] {
+        let (ok, text) = checked("types-refused", rules, promise);
+        assert!(!ok && text.contains(expected), "{expected}\n{text}");
+    }
+}
+
+#[test]
+fn a_promise_that_cannot_be_read_says_what_to_write() {
+    let rules = format!("{LISTS}\n{REPEATS}");
+    for (promise, expected) in [
+        (
+            "from rules: shares\n\npromise p(w[n], t)\n  shares(w, t) <= t\n",
+            "line 4: `shares` answers a list; put a `promise` line in `shares` itself",
+        ),
+        (
+            "from rules: best\n\npromise p(w[n])\n  w <= best(w)\n",
+            "it is about each item of a list; compare one number, like `max(prices) <= 100`",
+        ),
+        (
+            "from rules: best\n\npromise p(w[n])\n  need n >= 1\n  n = 0\n  best(w) <= n\n",
+            "line 5: `n` is the length of the lists",
+        ),
+        (
+            "from rules: best\n\npromise p(w[n], a)\n  best(a) <= sum(w)\n",
+            "line 4: `best` takes a whole list for `prices`",
+        ),
+        (
+            "from rules: grow\n\npromise p(m)\n  grow(m) >= m\n",
+            "promise p: grow takes 3 inputs, not 1",
+        ),
+        (
+            "from rules: tri\n\npromise p(w[n])\n  need n <= 10\n  sum(min(tri(w), 9)) <= 90\n",
+            "`tri` repeats, so a promise cannot use it on each item of a list",
+        ),
+        (
+            "from rules: best\n\npromise p(w[n])\n  need n >= 31\n  best(w) <= 1000\n",
+            "p: no input meets every `need` line",
+        ),
+    ] {
+        let (ok, text) = checked("unread", &rules, promise);
+        assert!(!ok && text.contains(expected), "{expected}\n{text}");
+    }
 }
 
 #[test]
