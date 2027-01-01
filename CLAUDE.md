@@ -26,7 +26,7 @@ cargo build --release -p axiom-cli                    # target/release/tenet
 
 ## 하면 안 되는 것
 
-- 승인 없이 `v*` 태그를 올리지 않는다. npm, Open VSX, GitHub Releases에 바로 배포된다.
+- main의 CI가 통과하기 전에 `v*` 태그를 올리지 않는다. 태그는 npm, Open VSX, GitHub Releases에 바로 배포되고, 배포한 npm 버전 번호는 다시 쓸 수 없다.
 - `proofs/lean`에 `sorry`를 남기지 않는다.
 - `benchmarks/agent-eval/round*/runs`의 결과를 고치지 않는다. 나쁜 결과도 그대로 둔다.
 - 봉인용 과제는 공개 저장소에 올리지 않는다(`docs/design/roadmap-9.md`).
