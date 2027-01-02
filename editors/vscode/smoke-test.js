@@ -1,6 +1,13 @@
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
 const Module = require("node:module");
+const os = require("node:os");
+const path = require("node:path");
+
+const commands = new Map();
+const spawned = [];
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "tenet-smoke-"));
 
 const registeredCommands = [];
 const subscriptions = [];
@@ -42,8 +49,9 @@ const vscode = {
     onDidChangeActiveTextEditor: disposable,
   },
   commands: {
-    registerCommand(name) {
+    registerCommand(name, callback) {
       registeredCommands.push(name);
+      commands.set(name, callback);
       return disposable();
     },
   },
@@ -67,7 +75,8 @@ const load = Module._load;
 Module._load = function (request, parent, isMain) {
   if (request === "vscode") return vscode;
   if (request === "child_process") {
-    return { spawn() {
+    return { spawn(_command, args) {
+      spawned.push(args);
       const child = new EventEmitter();
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
@@ -147,6 +156,51 @@ async function validate(stderr) {
   assert.ok(closing.killed);
   closing.emit("close", 1);
   assert.equal(diagnosticsByUri.has(document.uri.toString()), false);
+
+  // The run button asks for each input of the file's only rule, by name.
+  const runs = [
+    {
+      source: "# clamp\nfit_price(price, min, max)\n  need min <= max\n\n  else -> price\n",
+      prompts: ["price", "min", "max"],
+      answers: ["10", "20", "80"],
+      output: true,
+    },
+    {
+      source: "cart(prices[n], rate) with big numbers\n  need n <= 10\n  else -> sum(prices)\n",
+      prompts: ["prices", "rate"],
+      answers: ["[1,2]", "5"],
+      output: false,
+    },
+    {
+      source: "savings(principal, years)\n  start -> principal\n  repeat years\n  else -> value\n",
+      prompts: ["principal", "years"],
+      answers: ["100", "2"],
+      output: false,
+    },
+    // `tenet run` takes one rule, so it is left to say so.
+    { source: "a(x)\n  else -> x\nb(y)\n  else -> y\n", prompts: [], answers: [], output: true },
+  ];
+  for (const [index, { source, prompts, answers, output: writes }] of runs.entries()) {
+    const asked = [];
+    vscode.window.showInputBox = async ({ prompt }) => {
+      asked.push(prompt.split(" ")[0]);
+      return answers[asked.length - 1];
+    };
+    const file = path.join(temp, `rule${index}.ax`);
+    vscode.window.activeTextEditor = {
+      document: {
+        languageId: "axiom",
+        uri: { fsPath: file, toString: () => file },
+        getText: () => source,
+        save: async () => true,
+      },
+    };
+    await commands.get("tenet.run")();
+    assert.deepEqual(asked, prompts);
+    assert.deepEqual(spawned.at(-1).slice(0, 3 + answers.length), ["run", file, "--", ...answers]);
+    assert.equal(spawned.at(-1).includes("-o"), writes);
+  }
+  fs.rmSync(temp, { recursive: true, force: true });
 
   process.stdout.write("VS Code extension preserves parser and precondition diagnostic handoff\n");
 })().catch((error) => {

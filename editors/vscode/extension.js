@@ -461,21 +461,23 @@ async function runContract(diagnostics, output) {
     );
     return;
   }
-  const parameterCount = getParameterCount(document);
+  // A file with several rules gets no questions: `tenet run` says it takes one.
+  const rule = runnableRule(document.getText());
   const inputs = [];
-  for (let index = 0; index < parameterCount; index += 1) {
+  for (const [index, { name, type, list }] of (rule?.inputs ?? []).entries()) {
+    let value = index === 0 ? setting("runInput", "runInput", "5") : "0";
+    // A list or a named value (`grade: Grade`) has no number to suggest.
+    if (list || type) value = "";
+    const hint = list ? " as a list, like [1,2,3]" : type ? ` (${type})` : "";
     const input = await vscode.window.showInputBox({
-      prompt: `scalar input ${index + 1}/${parameterCount}`,
-      value:
-        index === 0
-          ? setting("runInput", "runInput", "5")
-          : "0",
-      validateInput: validateScalarInput,
+      prompt: `${name}${hint} — input ${index + 1}/${rule.inputs.length}`,
+      value,
     });
     if (input === undefined) return;
-    inputs.push(input);
+    inputs.push(input.trim());
   }
-  const args = ["run", document.uri.fsPath, "--", ...inputs, "-o", outputPath];
+  const args = ["run", document.uri.fsPath, "--", ...inputs];
+  if (!rule?.printsOnly) args.push("-o", outputPath);
 
   const child = cp.spawn(command, args, {
     cwd: workspacePath,
@@ -498,7 +500,8 @@ async function runContract(diagnostics, output) {
   child.on("close", (code) => {
     if (code === 0) {
       diagnostics.delete(document.uri);
-      output.appendLine(`finished: ${path.basename(outputPath)}`);
+      const wrote = rule?.printsOnly ? document.uri.fsPath : outputPath;
+      output.appendLine(`finished: ${path.basename(wrote)}`);
       vscode.window.showInformationMessage(
         `Tenet ran ${path.basename(document.uri.fsPath)}.`
       );
@@ -509,23 +512,22 @@ async function runContract(diagnostics, output) {
   });
 }
 
-function getParameterCount(document) {
-  const parameterList = document
-    .getText()
-    .match(/\b(?:contract|program)\s+\w+\s*\(([^)]*)\)/)?.[1]?.trim();
-  return parameterList ? parameterList.split(",").length : 0;
-}
-
-function validateScalarInput(value) {
-  if (value === "true" || value === "false") return undefined;
-  if (!/^-?(0|[1-9]\d*)$/.test(value)) {
-    return "Enter a scalar value (number, signed integer, true, or false).";
-  }
-  const number = Number(value);
-  if (!Number.isSafeInteger(number) || number < -2147483648 || number > 4294967295) {
-    return "Value must fit a 32-bit scalar.";
-  }
-  return undefined;
+// The inputs of a file's only rule, from its `name(a, b[n], c: Type)` line.
+// `tenet run` prints only the result of a list or `repeat` rule and rejects `-o`.
+function runnableRule(source) {
+  const headers = [...source.matchAll(/^[A-Za-z_]\w*[ \t]*\(([^)\n]*)\)/gm)];
+  if (headers.length !== 1) return undefined;
+  const inputs = headers[0][1]
+    .split(",")
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text) => {
+      const [, name, size, type] = text.match(/^(\w+)\s*(\[[^\]]*\])?\s*(?::\s*(.+))?$/) ?? [null, text];
+      return { name, type, list: size !== undefined };
+    });
+  const printsOnly =
+    inputs.some((input) => input.list) || /^[ \t]+repeat[ \t]+\w+/m.test(source);
+  return { inputs, printsOnly };
 }
 
 function wasmPath(sourcePath, workspacePath) {
@@ -660,4 +662,4 @@ function setDiagnostic(diagnostics, document, message) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, formatSource, explainLine };
+module.exports = { activate, deactivate, formatSource, explainLine, runnableRule };
