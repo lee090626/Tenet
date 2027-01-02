@@ -1,7 +1,7 @@
 {
   "name": "synthetix-vscode",
   "displayName": "Tenet",
-  "description": "Tenet, a deterministic language for AI agents. Rules (.ax) for prices, fees and limits: checked on save, proven with Z3, generated as JS/TS, Rust, Python, Go or WebAssembly.",
+  "description": "Catch mistakes in your AI's price and fee rules when you save, such as divide-by-zero or overflow, then turn the rules into JS/TS, Python, Rust or Go code.",
   "version": "8.0.0",
   "publisher": "synthetix-lang",
   "icon": "images/icon.png",

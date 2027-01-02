@@ -2,7 +2,9 @@
 
 English · [한국어](README.ko.md)
 
-> **A deterministic language for AI agents.**
+> **Catch mistakes in your AI's price and fee rules when you save.**
+
+![Tenet in VS Code: a bill-splitting rule may divide by zero, one added line fixes it, and saving clears the error](editors/vscode/images/demo.gif)
 
 Tenet is a language that AI coding agents write, for the parts of a codebase
 that must always give the same answer: prices, fees, splits, limits. The agent
