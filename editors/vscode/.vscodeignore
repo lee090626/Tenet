@@ -3,3 +3,4 @@
 node_modules/**
 check-vsix.js
 smoke-test.js
+images/demo.gif

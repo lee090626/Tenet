@@ -1,10 +1,14 @@
 # Tenet
 
-Editor support for [Tenet](https://github.com/lee090626/Tenet) rules
-(`.ax` files). Tenet is a deterministic language for AI agents: rules for
-prices, fees, splits or limits that always give the same answer for the same
-input. The `tenet` tool proves a rule for every allowed input with the Z3 SMT
-solver, then generates code for JS/TS, Rust, Python, Go or WebAssembly.
+**Catch mistakes in your AI's price and fee rules when you save.**
+
+![Tenet in VS Code: a bill-splitting rule may divide by zero, one added line fixes it, and saving clears the error](https://raw.githubusercontent.com/lee090626/Tenet/main/editors/vscode/images/demo.gif)
+
+Let your AI agent write the rules for prices, fees, bill splitting or limits in
+small `.ax` files. On every save, [Tenet](https://github.com/lee090626/Tenet)
+checks the rule for every input it allows and shows what can go wrong, such as
+divide-by-zero or overflow. A rule that passes becomes ordinary JS/TS, Python,
+Rust, Go or WebAssembly code.
 
 ```
 # What each person pays: total split evenly, rounded up to 100 won.
