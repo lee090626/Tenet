@@ -35,7 +35,8 @@ Tenet은 AI 코딩 에이전트가 쓰는 언어입니다. 가격, 수수료, �
 - **시험한 가장 약한 모델은 Haiku입니다.** 더 작은 모델로는 시험하지 않았습니다.
 - **JS보다 낫다는 증거가 없습니다.** 그래서 방향을 바꿉니다. 다음은 새 언어를 키우는 것이 아니라, 에이전트가 이미 잘 쓰는
   TypeScript의 계산 함수를 같은 엔진으로 검사하는 것입니다. TypeScript는 첫 단계이고,
-  Python을 비롯해 지원하는 언어와 코드를 계속 늘려 갑니다. 아직 만들지 않았습니다. [로드맵](docs/design/roadmap.md)을
+  Python을 비롯해 지원하는 언어와 코드를 계속 늘려 갑니다. 첫 시제품 `tenet prove`가 저장소에 있지만 아직 배포하지
+  않았고, 에이전트에게 도움이 되는지도 아직 모릅니다. [읽는 범위](docs/design/prover.md)와 [로드맵](docs/design/roadmap.md)을
   보세요. 지금의 `.ax`는 계속 동작하고 버그도 고칩니다.
 
 ---
@@ -209,6 +210,8 @@ crates/
   axiom-wasm/        WASM 바이너리 직접 생성과 wasmi 런타임
   axiom-project/     여러 파일 프로젝트, import, 링크
   axiom-application/ 앱 값과 검증된 WASM으로 들어가는 경계
+  axiom-prove/       다른 언어로 쓴 코드의 정책 증명: 정확한 계산인지, 깨지는 입력이 있는지
+  axiom-ts/          `tenet prove`가 읽는 TypeScript
   axiom-cli/         `tenet` 명령, JS/Rust/Python/Go 출력기, Lean 내보내기
 proofs/lean/         리스트, 반복, 정산에 대한 Lean 4 보조정리
 editors/vscode/      .ax 문법과 명령

@@ -43,7 +43,9 @@ Where it falls short today:
   growing a new language, the next step is to check calculation functions in the
   TypeScript agents already write well, with the same engine. TypeScript
   is only the first step: Python comes next, then more languages and more kinds
-  of code. None of it is built yet; see the [roadmap](docs/design/roadmap.md) (Korean). `.ax` keeps working
+  of code. A first version, `tenet prove`, is in this repository but not
+  released, and nothing shows yet that it helps an agent; see
+  [what it reads](docs/design/prover.md) and the [roadmap](docs/design/roadmap.md) (both Korean). `.ax` keeps working
   and its bugs still get fixed.
 
 ---
@@ -235,6 +237,8 @@ crates/
   axiom-wasm/        direct WASM binary emission and wasmi runtime
   axiom-project/     multi-file projects, imports, linking
   axiom-application/ application values and the boundary into verified WASM
+  axiom-prove/       policies about code in other languages: exact arithmetic, inputs that break them
+  axiom-ts/          reads TypeScript for `tenet prove`
   axiom-cli/         `tenet` command, JS/Rust/Python/Go emitters, Lean export
 proofs/lean/         Lean 4 lemmas for lists, loops, settlement
 editors/vscode/      .ax syntax and commands

@@ -30,6 +30,7 @@ mod policy_change;
 mod product_differential;
 mod project_identity;
 mod promises;
+mod prove;
 mod py_emit;
 mod readme_facts;
 mod records;
