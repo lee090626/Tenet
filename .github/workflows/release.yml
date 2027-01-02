@@ -82,9 +82,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # Not ubuntu-latest: the binary needs at least the glibc it was
+          # built on, and 8.0.0 built on a newer one did not start on 24.04.
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             platform: linux-x64
+            cache: x86_64-unknown-linux-gnu-ubuntu-24.04
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             platform: win32-x64
@@ -162,6 +165,12 @@ jobs:
           test "$(lipo -archs "$cli")" = arm64
           codesign --verify --strict "$cli"
           otool -L "$cli"
+      - name: Check the oldest glibc the Linux CLI starts on
+        if: matrix.platform == 'linux-x64'
+        run: |
+          needed=$(objdump -T target/${{ matrix.target }}/release/tenet | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "needs $needed"
+          test "$(printf '%s\n' "$needed" GLIBC_2.39 | sort -V | tail -1)" = GLIBC_2.39
       - name: Smoke test native release CLI
         id: smoke_cli
         if: ${{ !matrix.cross }}

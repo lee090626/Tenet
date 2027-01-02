@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The Linux CLI (npm and the VS Code extension) runs on Ubuntu 24.04 again. The 8.0.0 binary was built on a newer system and stopped with ``version `GLIBC_2.43' not found``. It now needs glibc 2.39 or newer.
+- The VS Code run button asks for each input of a rule by name. It asked for none, so a rule with inputs could not run. It also runs rules over lists and `repeat` rules.
+
 ## 8.0.0 - 2026-12-24
 
 This release makes the language easier for small AI models and its checks the same on every computer. In a small test, Haiku writing ten rules without a guide had about 3 failed runs instead of 10; with a guide there were almost none before or after ([benchmarks/agent-eval](benchmarks/agent-eval)).
