@@ -24,6 +24,9 @@ yet, and whether it helps agents is not shown: see
 
 ## What it is for
 
+**Good results from weak AI models.** When a small, cheap model says it is done,
+it should be right. The language as it is today works toward that in three ways:
+
 1. **Deterministic.** The same input gives the same answer, wherever and
    whenever it runs. A rule cannot read a clock, a random number, a file or the
    network.
@@ -36,6 +39,11 @@ yet, and whether it helps agents is not shown: see
 Where it falls short today:
 
 - **The weakest model tested is Haiku.** Nothing smaller has been tried.
+- **Nothing shows it beats plain JS.** So the direction is changing: instead of
+  growing a new language, the next step is to check calculation functions in the
+  TypeScript agents already write well, with the same engine. It is not built
+  yet; see the [roadmap](docs/design/roadmap.md) (Korean). `.ax` keeps working
+  and its bugs still get fixed.
 
 ---
 
@@ -183,6 +191,12 @@ error now. The last row was measured on the same task that showed the trap, and
 six runs are few, so read it as a good sign and not as proof. No Tenet run ever
 broke a policy; when a JS run was wrong, the agent said it was done and correct.
 Tenet took about a third more tool calls.
+
+A sixth round was a pilot on four new tasks, Haiku only, 12 runs per condition.
+Fully correct: JS 10, JS with policy tests 12, Tenet 10, too few runs to tell
+them apart. The only wrong code was in two Tenet runs; every promise was proven,
+and the agent said it was done. Tenet also took the most tool calls, 1.9× those
+of JS with policy tests.
 
 What this does not measure: ambiguous or wrong specs, large codebases, and the
 cost of human review.

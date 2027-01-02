@@ -21,7 +21,7 @@ cargo build --release -p axiom-cli                    # target/release/tenet
 - `examples/`: 예제. `tests/legacy/`: 옛 문법의 내부 시험 자료
 - `editors/vscode/`: 확장. `npm/`, `scripts/`: npm 배포
 - `benchmarks/agent-eval/`: 에이전트 실험과 결과
-- `docs/design/`: 9.0 로드맵, 기능 설계, 측정 명세. 언어나 실험을 바꾸기 전에 읽는다
+- `docs/design/`: 로드맵(쓰던 언어에 붙는 증명기), 시제품 범위, 비교 실험. 언어나 실험을 바꾸기 전에 읽는다
 - `docs/agents/`: 이슈와 라벨 규칙
 
 ## 하면 안 되는 것
@@ -29,4 +29,5 @@ cargo build --release -p axiom-cli                    # target/release/tenet
 - main의 CI가 통과하기 전에 `v*` 태그를 올리지 않는다. 태그는 npm, Open VSX, GitHub Releases에 바로 배포되고, 배포한 npm 버전 번호는 다시 쓸 수 없다.
 - `proofs/lean`에 `sorry`를 남기지 않는다.
 - `benchmarks/agent-eval/round*/runs`의 결과를 고치지 않는다. 나쁜 결과도 그대로 둔다.
-- 봉인용 과제는 공개 저장소에 올리지 않는다(`docs/design/roadmap-9.md`).
+- 봉인용 과제는 공개 저장소에 올리지 않는다(`docs/design/experiment.md`).
+- `.ax`에 새 문법을 더하지 않는다. 버그는 고친다(`docs/design/roadmap.md`).
