@@ -8,6 +8,8 @@ members = [
     "crates/axiom-wasm",
     "crates/axiom-project",
     "crates/axiom-application",
+    "crates/axiom-prove",
+    "crates/axiom-ts",
     "crates/axiom-cli",
 ]
 

@@ -53,6 +53,7 @@ mod init;
 mod js;
 mod lean;
 mod promises;
+mod prove;
 mod py;
 mod rs;
 #[cfg(test)]
@@ -72,6 +73,7 @@ usage:
   tenet analyze <contract.ax> [--timeout-ms N] [--report report.json]
   tenet diff <old.ax> <new.ax> [--timeout-ms N]
   tenet check [--promises promises.ax] [--report check.json]
+  tenet prove <name.policy.ts> [--base <git ref>] [--json] [--timeout-ms N]
   tenet build <contract.ax> [-o output.wasm] [--report report.json] [--timeout-ms N] [--max-candidates N] [--max-memory-bytes N] [--emit js] [--lean]
   tenet build [--emit js|rust|python|go] [--lean]
   tenet run <contract.ax> [--] [<value>...] [-o output.wasm] [--report report.json] [--timeout-ms N] [--max-candidates N] [--max-memory-bytes N]
@@ -89,10 +91,15 @@ fn main() -> ExitCode {
         print!("{USAGE}");
         return ExitCode::SUCCESS;
     }
+    // The guide is about `.ax`, which `prove` does not use.
+    let guide = args.first().is_none_or(|command| command != "prove");
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
+            if !guide {
+                return ExitCode::FAILURE;
+            }
             eprintln!("`tenet guide` prints how to write rules, `tenet --help` the commands");
             ExitCode::FAILURE
         }
@@ -111,6 +118,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         Some("check") => check_command(&args[1..]),
         Some("analyze") => analyze_command(&args[1..]),
         Some("diff") => diff::diff_command(&args[1..]),
+        Some("prove") => prove::prove_command(&args[1..]),
         Some("build") => build_command(&args[1..]),
         Some("run") => run_command(&args[1..]),
         Some("app-run") => application_run_command(&args[1..]),

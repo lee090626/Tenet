@@ -17,6 +17,7 @@ cargo build --release -p axiom-cli                    # target/release/tenet
 ## 구조
 
 - `crates/`: `axiom-parser`(문법) → `axiom-synth`(답을 식으로) → `axiom-verify`(Z3 증명) → `axiom-wasm`. 식은 `axiom-ami`, 명령은 `axiom-cli`
+- `tenet prove`: `axiom-ts`(TypeScript 읽기) → `axiom-prove`(언어와 상관없는 부분. 한 언어만의 것을 넣지 않는다) → `axiom-verify`. 범위는 `docs/design/prover.md`
 - `proofs/lean/`: Lean 증명
 - `examples/`: 예제. `tests/legacy/`: 옛 문법의 내부 시험 자료
 - `editors/vscode/`: 확장. `npm/`, `scripts/`: npm 배포

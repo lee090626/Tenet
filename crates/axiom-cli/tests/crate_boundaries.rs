@@ -29,6 +29,8 @@ const ALLOWED: &[(&str, &[&str], &[&str])] = &[
         &["axiom-parser", "axiom-synth", "axiom-verify", "axiom-wasm"],
         &[],
     ),
+    ("axiom-prove", &["axiom-parser", "axiom-verify"], &[]),
+    ("axiom-ts", &["axiom-prove"], &[]),
     (
         "axiom-cli",
         &[
@@ -37,6 +39,7 @@ const ALLOWED: &[(&str, &[&str], &[&str])] = &[
             "axiom-parser",
             "axiom-project",
             "axiom-synth",
+            "axiom-ts",
             "axiom-verify",
             "axiom-wasm",
         ],

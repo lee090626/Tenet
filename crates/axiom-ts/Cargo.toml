@@ -1,0 +1,16 @@
+[package]
+name = "axiom-ts"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+axiom-prove = { path = "../axiom-prove" }
+# 0.165 and later need a newer Rust than the release build uses (RELEASE_RUST
+# in .github/workflows/release.yml).
+oxc_allocator = "=0.164.0"
+oxc_ast = "=0.164.0"
+oxc_ast_visit = "=0.164.0"
+oxc_parser = { version = "=0.164.0", default-features = false }
+oxc_span = "=0.164.0"
+oxc_syntax = "=0.164.0"
