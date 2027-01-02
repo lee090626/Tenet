@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.1.0 - 2027-01-02
+
+The run button asks for each input of a rule by name, and the bundled CLI starts on Ubuntu 24.04 again. `up` and `round` with more than one division are now errors. See the main changelog for details.
+
 ## 8.0.0 - 2026-12-24
 
 The bundled CLI lists every mistake it finds with what to write instead, and `tenet guide` prints the language on one page. A project with an `.ax` file that nothing uses now fails its check. Rules with one answer can be written `else -> value`. See the main changelog for details.
