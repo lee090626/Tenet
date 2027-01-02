@@ -41,8 +41,9 @@ Where it falls short today:
 - **The weakest model tested is Haiku.** Nothing smaller has been tried.
 - **Nothing shows it beats plain JS.** So the direction is changing: instead of
   growing a new language, the next step is to check calculation functions in the
-  TypeScript agents already write well, with the same engine. It is not built
-  yet; see the [roadmap](docs/design/roadmap.md) (Korean). `.ax` keeps working
+  TypeScript agents already write well, with the same engine. TypeScript
+  is only the first step: Python comes next, then more languages and more kinds
+  of code. None of it is built yet; see the [roadmap](docs/design/roadmap.md) (Korean). `.ax` keeps working
   and its bugs still get fixed.
 
 ---
