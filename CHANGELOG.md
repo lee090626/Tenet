@@ -1,5 +1,30 @@
 # Changelog
 
+## 8.1.0 - 2027-01-02
+
+Adds an early version of `tenet prove`, which checks policies about plain TypeScript calculation functions, and lets `promises.ax` cover lists, `repeat`, recursion and decimals. The Linux CLI starts on Ubuntu 24.04 again.
+
+### Check before upgrading
+
+- `up(...)` and `round(...)` take exactly one division. `up(a / b / c)`, `up(1 + a / b)`, `up(a / b * c)` and `round(a / b / c)` are now errors. 8.0.0 accepted them and could answer wrongly: `up(1 + 7 / 2)` gave 4 instead of 5. Write `up(a / (b * c))`, `up((a + b) / c)` or `up(a / b) + c`, whichever you meant (#305).
+
+### Added
+
+- `tenet prove <name.policy.ts>`, an early version: it proves that TypeScript functions keep a policy for every accepted integer input, or shows an input that breaks it. It reads a small part of TypeScript: numbers and booleans, no strings, objects, arrays or loops. `--base <git ref>` also shows where answers changed. Whether it helps an agent is not shown. See [what it reads](docs/design/prover.md) (Korean) (#315).
+- `promises.ax` covers lists of any length, rules that repeat or call themselves, and decimals (#307).
+- `tenet check <file>` also checks a file with several rules, with imports or with promises (#305).
+
+### Changed
+
+- Every mistake is reported in one run also in files with types, lists or `repeat` (#305).
+- A rule's `promise` lines narrow the range of its answer where another rule uses it, and a rule that uses other rules may have ten times as many parts (#305).
+- `tenet build --lean` proves split cases side by side, which fixes a proof that did not finish on Linux (#306).
+
+### Fixed
+
+- The Linux CLI needs glibc 2.39 or older, so it starts on Ubuntu 24.04; 8.0.0 did not (#310).
+- The VS Code run button asks for each input of a rule by name, also in files without `contract` or `program` (#310).
+
 ## 8.0.0 - 2026-12-24
 
 This release makes the language easier for small AI models and its checks the same on every computer. In a small test, Haiku writing ten rules without a guide had about 3 failed runs instead of 10; with a guide there were almost none before or after ([benchmarks/agent-eval](benchmarks/agent-eval)).

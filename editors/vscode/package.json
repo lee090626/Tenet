@@ -2,7 +2,7 @@
   "name": "synthetix-vscode",
   "displayName": "Tenet",
   "description": "Catch mistakes in your AI's price and fee rules when you save, such as divide-by-zero or overflow, then turn the rules into JS/TS, Python, Rust or Go code.",
-  "version": "8.0.0",
+  "version": "8.1.0",
   "publisher": "synthetix-lang",
   "icon": "images/icon.png",
   "license": "MIT OR Apache-2.0",

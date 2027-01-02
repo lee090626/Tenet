@@ -12,7 +12,7 @@ writes a rule, `tenet` proves it for **every allowed input** with the Z3 SMT
 solver or refuses it, and the rule becomes an ordinary library for JS/TS, Rust,
 Python or Go, or WebAssembly.
 
-**Status: stable (8.0.0).** The tool works end to end and is released for
+**Status: stable (8.1.0).** The tool works end to end and is released for
 Linux, Windows and macOS. It does not meet all of [its goals](#what-it-is-for)
 yet, and whether it helps agents is not shown: see
 [the experiment](#an-experiment-do-coding-agents-need-this) and
@@ -43,8 +43,8 @@ Where it falls short today:
   growing a new language, the next step is to check calculation functions in the
   TypeScript agents already write well, with the same engine. TypeScript
   is only the first step: Python comes next, then more languages and more kinds
-  of code. A first version, `tenet prove`, is in this repository but not
-  released, and nothing shows yet that it helps an agent; see
+  of code. An early version, `tenet prove`, is released, but
+  nothing shows yet that it helps an agent; see
   [what it reads](docs/design/prover.md) and the [roadmap](docs/design/roadmap.md) (both Korean). `.ax` keeps working
   and its bugs still get fixed.
 
