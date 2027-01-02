@@ -1,0 +1,11 @@
+import { spec, type int } from "tsproof";
+export const base_pay = (h: int, w: int): int => { spec(); return h * w + Math.floor((Math.max(h - 200, 0) * w) / 2); };
+export const gross = (h: int, n: int, w: int): int => { spec(); return base_pay(h, w) + n * w; };
+export const counted = (h: int, n: int, w: int): int => { spec(); return base_pay(h, w) + Math.floor((n * w) / 2); };
+export const tax_on = (g: int): int => { spec(); return g > 10000000 ? Math.min(Math.floor(g / 5), g - 8800000) : g > 5000000 ? Math.min(Math.floor((g * 12) / 100), g - 4750000) : g > 2000000 ? Math.min(Math.floor((g * 5) / 100), g - 2000000) : 0; };
+export const tax = (h: int, n: int, w: int): int => { spec(); return tax_on(gross(h, n, w)); };
+export const insurance = (h: int, n: int, w: int): int => { spec(); return Math.min(Math.max(Math.floor((counted(h, n, w) * 9) / 100), gross(h, n, w) > 0 ? 30000 : 0), Math.floor(gross(h, n, w) / 2) - tax(h, n, w)); };
+export const union_fee = (h: int, n: int, w: int): int => { spec(); return Math.min(Math.max(Math.floor(counted(h, n, w) / 100), gross(h, n, w) > 0 ? 15000 : 0), Math.floor(gross(h, n, w) / 2) - tax(h, n, w) - insurance(h, n, w)); };
+export const advance_off = (h: int, n: int, w: int, a: int): int => { spec(); return Math.min(a, Math.floor(gross(h, n, w) / 2), Math.floor(gross(h, n, w) / 2) - insurance(h, n, w) - tax(h, n, w) - union_fee(h, n, w)); };
+export const deductions = (h: int, n: int, w: int, a: int): int => { spec(); return insurance(h, n, w) + union_fee(h, n, w) + tax(h, n, w) + advance_off(h, n, w, a); };
+export const net_pay = (h: int, n: int, w: int, a: int): int => { spec(); return gross(h, n, w) - deductions(h, n, w, a); };
